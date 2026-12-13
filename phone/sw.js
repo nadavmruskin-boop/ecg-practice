@@ -1,7 +1,7 @@
 // Service worker: the app shell is cached (versioned); the data feed (data/, including Sketchy quiz JSON
 // and symbol images) is network-first so new days and quizzes show up on the next open, with the last copy
 // served when offline. Day images are content-hashed, so cache-first.
-var SHELL = "shell-7e2b91c4", DATA = "data-v1";
+var SHELL = "shell-e16c27a8", DATA = "data-v1";
 var FILES = ["./","index.html","style.css","app.js","manifest.json","icons/apple-touch-icon.png","icons/favicon-32.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png"];
 self.addEventListener("install", function (e) { e.waitUntil(caches.open(SHELL).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== SHELL && k !== DATA; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
