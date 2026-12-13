@@ -3,7 +3,12 @@
   var L = ["א", "ב", "ג", "ד"];
   var EMBED = window.EMBED || null; // single-file build: {index, days:{id:day}, img:{key:dataURI}}
   var INDEX = [], LOADED = {}, LOADING = {}, FAILED = {}, indexState = "loading";
-  function imgUrl(k) { return EMBED && EMBED.img && EMBED.img[k] ? EMBED.img[k] : "data/img/" + k; }
+  function imgUrl(k) {
+    if (EMBED && EMBED.img && EMBED.img[k]) return EMBED.img[k];
+    // Day images are bare content hashes. A path (quiz crops, scenes) is already relative to phone/.
+    if (k && (String(k).indexOf("/") >= 0 || String(k).indexOf("data:") === 0)) return k;
+    return "data/img/" + k;
+  }
   var KEY = "pp-practice-v1";
   var mem = null;
   function load() { try { var s = localStorage.getItem(KEY); return s ? JSON.parse(s) : { days: {} }; } catch (e) { return mem || { days: {} }; } }
@@ -49,6 +54,7 @@
   function go(r, opts) {
     opts = opts || {};
     route = r;
+    saveSketchyRoute();
     if (!opts.noPush) { try { history.pushState({ r: r }, ""); } catch (e) {} }
     closeViewer(true);
     render();
@@ -57,6 +63,7 @@
   window.addEventListener("popstate", function (e) {
     if (viewerOn()) { closeViewer(true); }
     if (e.state && e.state.r) { route = e.state.r; } else { route = { s: "list", day: "" }; }
+    saveSketchyRoute();
     render(); window.scrollTo(0, 0);
   });
 
@@ -70,15 +77,17 @@
     ecg: '<svg viewBox="0 0 24 24"><path d="M2 12h5l2-6 4 12 2.5-6H22"/></svg>'
   };
   function header(o) {
+    var homeLabel = o.homeAct === "home" ? "רשימת הימים" : o.homeAct === "quizzes" ? "שאלוני סקצ׳י" : "מסך היום";
     return '<header class="top"><div class="top-row">' +
-      (o.prev ? '<button class="ibtn" data-act="prev" aria-label="הקודם" ' + (o.prev === "off" ? "disabled" : "") + '>' + ICON.prev + '</button>' : '') +
-      '<div class="ttl"><b>' + esc(o.title) + '</b>' + (o.sub ? '<span>' + esc(o.sub) + '</span>' : '') + '</div>' +
+      (o.prev ? '<button class="ibtn" data-act="' + (o.prevAct || "prev") + '" aria-label="הקודם" ' + (o.prev === "off" ? "disabled" : "") + '>' + ICON.prev + '</button>' : '') +
+      '<div class="ttl"><b>' + esc(o.title) + '</b>' + (o.sub || o.subHtml ? '<span>' + (o.subHtml || esc(o.sub)) + '</span>' : '') + '</div>' +
       (o.cnt ? '<div class="cnt" dir="ltr">' + esc(o.cnt) + '</div>' : '') +
-      (o.right || '') + (o.nohome ? '' : '<button class="ibtn" data-act="' + (o.homeAct || "dayhome") + '" aria-label="' + (o.homeAct === "home" ? "רשימת הימים" : "מסך היום") + '">' + ICON.home + '</button>') +
-      '</div>' + (o.pct != null ? '<div class="bar"><i style="width:' + Math.round(o.pct * 100) + '%"></i></div>' : '<div class="bar"></div>') + '</header>';
+      (o.right || '') + (o.nohome ? '' : '<button class="ibtn" data-act="' + (o.homeAct || "dayhome") + '" aria-label="' + homeLabel + '">' + ICON.home + '</button>') +
+      '</div>' + (o.extra || '') + (o.pct != null ? '<div class="bar"><i style="width:' + Math.round(o.pct * 100) + '%"></i></div>' : '<div class="bar"></div>') + '</header>';
   }
-  function fig(src, cap, kind) {
-    return '<div class="fig"><button class="figbtn" data-act="zoom" data-src="' + esc(src) + '" aria-label="הגדלת התמונה"><img src="' + esc(imgUrl(src)) + '" alt="' + esc(cap || "") + '"><span class="zoomtag">' + ICON.zoom + 'הגדל</span></button>' + (cap ? '<div class="sub">' + esc(cap) + '</div>' : '') + '</div>';
+  function fig(src, cap, capHtml) {
+    var shown = capHtml || (cap ? esc(cap) : "");
+    return '<div class="fig"><button class="figbtn" data-act="zoom" data-src="' + esc(src) + '" aria-label="הגדלת התמונה"><img src="' + esc(imgUrl(src)) + '" alt="' + esc(cap || "") + '"><span class="zoomtag">' + ICON.zoom + 'הגדל</span></button>' + (shown ? '<div class="sub">' + shown + '</div>' : '') + '</div>';
   }
   function block(t, txt) { return txt ? '<div class="blk"><div class="lbl">' + esc(t) + '</div><div class="body">' + esc(txt) + '</div></div>' : ""; }
 
@@ -90,7 +99,7 @@
   }
   function renderList() {
     var right = '<button class="ibtn" data-act="refresh" aria-label="רענן">' + ICON.refresh + '</button>';
-    var h = header({ title: "תרגול בוקר", sub: INDEX.length ? INDEX.length + " ימים" : "", pct: null, nohome: true, right: right });
+    var h = header({ title: "תרגול בוקר", sub: INDEX.length ? INDEX.length + " ימים" : "", pct: null, nohome: true, right: right, extra: modeNav("daily") });
     var m = '<main class="nobar">';
     if (indexState === "loading") { m += '<div class="body">טוען את רשימת הימים…</div></main>'; app.innerHTML = h + m; return; }
     if (indexState === "offline") m += '<div class="note">אין חיבור כרגע. מוצגת הרשימה האחרונה שנשמרה.</div>';
@@ -255,6 +264,8 @@
   }
   function render() {
     if (route.s === "list") { renderList(); document.title = "תרגול בוקר"; return; }
+    if (route.s === "quizzes") { renderQuizList(); return; }
+    if (route.s === "quiz") { renderQuiz(); return; }
     var d = getDay(route.day);
     if (!d) { if (FAILED[route.day]) renderStatus(route.day, "לא הצלחתי לטעון את היום הזה. כנראה אין חיבור, והוא עדיין לא נשמר במכשיר.", true); else { renderStatus(route.day, "טוען את התרגול…", false); loadDay(route.day); } return; }
     if (route.s === "day") renderDay();
@@ -283,7 +294,11 @@
 
   document.addEventListener("click", function (e) {
     var t = e.target.closest ? e.target.closest("[data-act]") : null; if (!t || t.disabled) return;
-    var act = t.getAttribute("data-act"), d = getDay(route.day) || { id: route.day, ecg: [], pharm: [], bac: [] }, l = items(d);
+    var act = t.getAttribute("data-act");
+    if (act === "mode" || act === "quizzes" || act === "qopen" || act === "qpart" || act === "qpick" || act === "qnext" || act === "qprev" || act === "qgo" || act === "qreset" || act === "qrefresh" || act === "qretry") {
+      handleSketchy(act, t); return;
+    }
+    var d = getDay(route.day) || { id: route.day, ecg: [], pharm: [], bac: [] }, l = items(d);
     if (act === "home") { go({ s: "list", day: "" }); }
     else if (act === "dayhome") { go({ s: "day", day: d.id }); }
     else if (act === "refresh") { if (!EMBED) { LOADED = {}; FAILED = {}; } indexState = "loading"; render(); loadIndex(function () { render(); toast(indexState === "ok" ? "הרשימה עודכנה" : "אין חיבור"); }); }
@@ -401,16 +416,443 @@
   }
   function pup(e) { delete V.pts[e.pointerId]; V.n = Object.keys(V.pts).length; V.pinch = null; if (V.n === 1) { var k = Object.keys(V.pts)[0]; /* continue panning with the remaining finger */ } }
 
+  /* ---------- Sketchy quizzes ---------- */
+  var QINDEX = [], qIndexState = "loading", QLOADED = {}, QLOADING = {}, QFAILED = {};
+  var QKEY = "pp-sketchy-v1", qmem = null;
+  function qload() { try { var s = localStorage.getItem(QKEY); return s ? JSON.parse(s) : { q: {} }; } catch (e) { return qmem || { q: {} }; } }
+  var qstore = qload();
+  function qsave() { try { localStorage.setItem(QKEY, JSON.stringify(qstore)); } catch (e) { qmem = qstore; } }
+  function saveSketchyRoute() {
+    var next = (route.s === "quiz" || route.s === "quizzes") ? { s: route.s, id: route.id || "", part: route.part || "", n: route.n || 0 } : null;
+    if (JSON.stringify(qstore.resume || null) === JSON.stringify(next)) return;
+    if (next) qstore.resume = next; else delete qstore.resume;
+    qsave();
+  }
+  function qstate(id) {
+    if (!qstore.q[id]) qstore.q[id] = { a: {}, cur: {}, last: null };
+    if (!qstore.q[id].a) qstore.q[id].a = {};
+    if (!qstore.q[id].cur) qstore.q[id].cur = {};
+    return qstore.q[id];
+  }
+  function quizMeta(id) { for (var i = 0; i < QINDEX.length; i++) if (QINDEX[i].id === id) return QINDEX[i]; return null; }
+  function quizBase(meta) { var f = (meta && meta.file) || "", i = f.lastIndexOf("/"); return i >= 0 ? f.slice(0, i + 1) : ""; }
+  function assetUrl(meta, rel) {
+    if (!rel) return "";
+    if (/^(data:|https?:|\/)/.test(rel)) return rel;
+    return quizBase(meta) + rel;
+  }
+  function partById(quiz, id) {
+    if (!quiz) return null;
+    for (var i = 0; i < quiz.parts.length; i++) if (quiz.parts[i].id === id) return quiz.parts[i];
+    return null;
+  }
+  function questionByN(part, n) {
+    if (!part) return null;
+    n = +n;
+    for (var i = 0; i < part.questions.length; i++) if (+part.questions[i].n === n) return part.questions[i];
+    return null;
+  }
+  function lettersOf(quiz) { return (quiz && quiz.labels && quiz.labels.length) ? quiz.labels : L; }
+  // Keep organism names, doses and numbers in one left-to-right run so punctuation stays attached.
+  function he(s) {
+    s = String(s == null ? "" : s);
+    var parts = [], last = 0, re = /\(([^()]*)\)([.,:;!?]?)/g, m;
+    while ((m = re.exec(s))) {
+      var inner = m[1], punct = m[2] || "";
+      if (!(/[\u0590-\u05FF]/.test(inner) && /[A-Za-z0-9]/.test(inner))) continue;
+      if (m.index > last) parts.push(heRuns(s.slice(last, m.index)));
+      parts.push('<bdi dir="rtl">(' + he(inner) + ')' + esc(punct) + '</bdi>');
+      last = m.index + m[0].length;
+    }
+    if (last < s.length) parts.push(heRuns(s.slice(last)));
+    return parts.join("");
+  }
+  function heRuns(s) {
+    var out = "", i = 0;
+    while (i < s.length) {
+      var heb = /[\u0590-\u05FF]/.test(s.charAt(i));
+      var j = i + 1;
+      if (heb) {
+        while (j < s.length && /[\u0590-\u05FF]/.test(s.charAt(j))) j++;
+        out += esc(s.slice(i, j));
+      } else {
+        while (j < s.length && !/[\u0590-\u05FF]/.test(s.charAt(j))) j++;
+        var chunk = s.slice(i, j);
+        if (!/[A-Za-z0-9\u0370-\u03FF]/.test(chunk)) { out += esc(chunk); }
+        else {
+          var lead = (chunk.match(/^\s*/) || [""])[0];
+          var trail = (chunk.match(/\s*$/) || [""])[0];
+          var core = chunk.slice(lead.length, chunk.length - trail.length);
+          var pre = "", post = "";
+          // "(CAP)" stays one Latin token. A lone parenthesis belongs to the Hebrew around it.
+          if (!(core.indexOf("(") >= 0 && core.indexOf(")") >= 0)) {
+            if (core.charAt(0) === "(") { pre = "("; core = core.slice(1); }
+            if (core.charAt(core.length - 1) === ")") { post = ")"; core = core.slice(0, -1); }
+          }
+          out += esc(lead) + esc(pre);
+          if (core && /[A-Za-z0-9\u0370-\u03FF]/.test(core)) out += '<bdi dir="ltr">' + esc(core) + '</bdi>';
+          else out += esc(core);
+          out += esc(post) + esc(trail);
+        }
+      }
+      i = j;
+    }
+    return out;
+  }
+  function blockH(t, plain) { return plain ? '<div class="blk"><div class="lbl">' + esc(t) + '</div><div class="body">' + he(plain) + '</div></div>' : ""; }
+  function qAns(st, part, q) { return (q && st.a && st.a[part.id + "#" + q.n]) || {}; }
+  function partStat(part, st) {
+    var done = 0, ok = 0;
+    part.questions.forEach(function (q) { var a = qAns(st, part, q); if (a.c) { done++; if (a.ok) ok++; } });
+    return { total: part.questions.length, done: done, ok: ok };
+  }
+  function quizStat(quiz, st) {
+    var done = 0, ok = 0, total = 0;
+    quiz.parts.forEach(function (p) { var s = partStat(p, st); done += s.done; ok += s.ok; total += s.total; });
+    return { total: total, done: done, ok: ok };
+  }
+  function firstOpenQ(quiz, st) {
+    for (var i = 0; i < quiz.parts.length; i++) {
+      var part = quiz.parts[i];
+      for (var j = 0; j < part.questions.length; j++) {
+        if (!qAns(st, part, part.questions[j]).c) return { part: part.id, n: part.questions[j].n };
+      }
+    }
+    return null;
+  }
+  function tabBase(meta, part) { var tabs = (meta && meta.tabs) || {}; return tabs[part.id] || part.title; }
+  function tabName(meta, part) { return tabBase(meta, part) + " (" + part.questions.length + ")"; }
+  function remember(id, part, n) {
+    var st = qstate(id);
+    st.last = { part: part, n: n };
+    if (part && part !== "sum") st.cur[part] = n;
+    qsave();
+  }
+  function modeNav(active) {
+    function b(id, label) {
+      var on = active === id;
+      return '<button class="mode' + (on ? " on" : "") + '" role="tab" aria-selected="' + on + '" data-act="mode" data-mode="' + id + '">' + label + '</button>';
+    }
+    return '<div class="modes" role="tablist">' + b("daily", "תרגול יומי") + b("sketchy", "שאלוני סקצ׳י") + '</div>';
+  }
+  function quizTabs(meta, quiz, active) {
+    var h = '<div class="qtabs" role="tablist">';
+    quiz.parts.forEach(function (part) {
+      var on = active === part.id;
+      h += '<button class="qtab' + (on ? " on" : "") + '" role="tab" aria-selected="' + on + '" data-act="qpart" data-part="' + esc(part.id) + '"><bdi dir="ltr">' + esc(tabName(meta, part)) + '</bdi></button>';
+    });
+    h += '<button class="qtab' + (active === "sum" ? " on" : "") + '" role="tab" aria-selected="' + (active === "sum") + '" data-act="qpart" data-part="sum">סיכום</button></div>';
+    return h;
+  }
+  function quizListStat(meta) {
+    var st = qstore.q[meta.id], done = 0, ok = 0;
+    if (st && st.a) Object.keys(st.a).forEach(function (k) { if (st.a[k] && st.a[k].c) { done++; if (st.a[k].ok) ok++; } });
+    return { done: done, ok: ok, total: meta.n || 0 };
+  }
+  function renderQuizList() {
+    var right = '<button class="ibtn" data-act="qrefresh" aria-label="רענן">' + ICON.refresh + '</button>';
+    var sub = !QINDEX.length ? "" : (QINDEX.length === 1 ? "שאלון אחד" : QINDEX.length + " שאלונים");
+    var h = header({ title: "שאלוני סקצ׳י", sub: sub, pct: null, nohome: true, right: right, extra: modeNav("sketchy") });
+    var m = '<main class="nobar">';
+    if (qIndexState === "loading") { app.innerHTML = h + '<main class="nobar"><div class="body">טוען את השאלונים…</div></main>'; document.title = "שאלוני סקצ׳י"; return; }
+    if (qIndexState === "offline") m += '<div class="note">אין חיבור כרגע. מוצגת הרשימה האחרונה שנשמרה.</div>';
+    if (!QINDEX.length) {
+      m += '<div class="note">אין עדיין שאלונים.' + (qIndexState === "error" ? " לא הצלחתי לטעון את הרשימה. בדוק חיבור ורענן." : "") + '</div></main>';
+      app.innerHTML = h + m; document.title = "שאלוני סקצ׳י"; return;
+    }
+    var cta = null, i, stt;
+    for (i = 0; i < QINDEX.length; i++) { stt = quizListStat(QINDEX[i]); if (!stt.total || stt.done < stt.total) { cta = QINDEX[i]; break; } }
+    if (cta) {
+      var cs = quizListStat(cta);
+      m += '<button class="btn cta block" data-act="qopen" data-id="' + esc(cta.id) + '">' + (cs.done ? "המשך: " : "התחל: ") + esc(cta.title) + '</button>';
+    } else m += '<div class="note">סיימת את כל השאלונים. שאלון חדש יופיע כאן כשייווסף.</div>';
+    m += '<h2 class="sec">כל השאלונים</h2>';
+    QINDEX.forEach(function (e) {
+      var s2 = quizListStat(e), chip, cls = "";
+      if (!s2.done) chip = s2.total ? "חדש · " + s2.total + " שאלות" : "חדש";
+      else if (!s2.total || s2.done < s2.total) chip = "בתהליך · " + s2.done + (s2.total ? "/" + s2.total : "");
+      else { chip = "הושלם · " + s2.ok + "/" + s2.total + " נכון"; cls = " done"; }
+      var pct = s2.total ? Math.round(100 * s2.done / s2.total) : 0;
+      m += '<button class="dayrow" data-act="qopen" data-id="' + esc(e.id) + '"><span class="dtxt"><b>' + esc(e.title) + '</b><span class="sub">' + esc(e.blurb || "") + '</span><span class="chip' + cls + '">' + chip + '</span><span class="mini"><i style="width:' + pct + '%"></i></span></span></button>';
+    });
+    app.innerHTML = h + m + '</main>';
+    document.title = "שאלוני סקצ׳י";
+  }
+  function loadQuizIndex(done) {
+    if (EMBED && EMBED.quizzes) { QINDEX = EMBED.quizzes; qIndexState = "ok"; return done && done(); }
+    fetchJson("data/quizzes.json").then(function (j) {
+      QINDEX = j.quizzes || []; qIndexState = "ok";
+      try { localStorage.setItem("pp-quizzes", JSON.stringify(QINDEX)); } catch (e) {}
+    }).catch(function () {
+      try { QINDEX = JSON.parse(localStorage.getItem("pp-quizzes")) || []; } catch (e) { QINDEX = []; }
+      qIndexState = QINDEX.length ? "offline" : "error";
+    }).then(function () { done && done(); });
+  }
+  function loadQuiz(id) {
+    if (QLOADING[id] || QLOADED[id]) return;
+    var meta = quizMeta(id);
+    if (!meta || !meta.file) { QFAILED[id] = 1; return; }
+    QLOADING[id] = 1; delete QFAILED[id];
+    fetchJson(meta.file).then(function (j) { QLOADED[id] = j; }).catch(function () { QFAILED[id] = 1; })
+      .then(function () { QLOADING[id] = 0; if (route.s === "quiz" && route.id === id) render(); });
+  }
+  function settleQuizRoute(quiz) {
+    if (route.part === "sum") return;
+    if (route.part && questionByN(partById(quiz, route.part), route.n)) return;
+    var st = qstate(route.id), all = quizStat(quiz, st), last = st.last;
+    if (all.total && all.done >= all.total) route.part = "sum";
+    else if (last && last.part === "sum") route.part = "sum";
+    else if (last && questionByN(partById(quiz, last.part), last.n)) { route.part = last.part; route.n = +last.n; }
+    else {
+      var open = firstOpenQ(quiz, st) || { part: quiz.parts[0].id, n: quiz.parts[0].questions[0].n };
+      route.part = open.part; route.n = open.n;
+    }
+    saveSketchyRoute();
+    try { history.replaceState({ r: route }, ""); } catch (e) {}
+  }
+  function renderQuizQ(meta, quiz) {
+    var part = partById(quiz, route.part), q = questionByN(part, route.n), lets = lettersOf(quiz);
+    var st = qstate(route.id), a = qAns(st, part, q), checked = !!a.c, sel = a.s == null ? null : +a.s;
+    var idx = 0;
+    part.questions.forEach(function (qq, i) { if (qq === q) idx = i; });
+    var firstPart = quiz.parts[0] === part;
+    var h = header({
+      title: "סקצ׳י",
+      subHtml: '<bdi dir="ltr">' + esc(tabBase(meta, part)) + '</bdi>',
+      cnt: (idx + 1) + "/" + part.questions.length,
+      pct: (idx + (checked ? 1 : 0)) / part.questions.length,
+      prev: idx === 0 && firstPart ? "off" : "on",
+      prevAct: "qprev",
+      homeAct: "quizzes",
+      extra: quizTabs(meta, quiz, part.id)
+    });
+    var m = '<main class="quiz"><h1 class="stem">' + he(q.q) + '</h1><div class="opts" role="radiogroup">';
+    q.o.forEach(function (text, k) {
+      var cls = "opt", tag = "";
+      if (checked && k === q.a) { cls += " ok"; tag = '<span class="tag">התשובה הנכונה</span>'; }
+      else if (checked && k === sel) { cls += " bad"; tag = '<span class="tag">הבחירה שלך</span>'; }
+      m += '<button class="' + cls + '" role="radio" aria-checked="' + (k === sel) + '" data-act="qpick" data-k="' + k + '"' + (checked ? " disabled" : "") + '><span class="let">' + esc(lets[k] || "") + '</span><span class="otxt">' + he(text) + tag + '</span></button>';
+    });
+    m += '</div>';
+    if (checked) {
+      var right = sel === q.a;
+      m += '<div class="fb" id="fb"><div class="verdict ' + (right ? "ok" : "bad") + '">' + (right ? "נכון ✓" : "לא נכון. התשובה הנכונה: " + (lets[q.a] || "")) + '</div>';
+      m += blockH("שורה תחתונה", q.bl);
+      m += blockH("מנגנון", q.mech);
+      m += blockH("קליניקה", q.clin);
+      var w = "";
+      (q.why || []).forEach(function (why, k) { if (k !== q.a && why) w += '<div class="body"><b>' + esc(lets[k] || "") + '.</b> ' + he(why) + '</div>'; });
+      if (w) m += '<div class="blk"><div class="lbl">למה שאר האפשרויות לא נכונות</div><div class="wrongs">' + w + '</div></div>';
+      m += blockH("עוגן זיכרון", q.hook);
+      if (q.note) m += '<div class="blk note-up"><div class="lbl">הערת עדכון קלינית</div><div class="body">' + he(q.note) + '</div></div>';
+      var src = assetUrl(meta, q.image), cap = q.caption || q.cap || "";
+      if (src) m += fig(src, cap, he(cap));
+      var scene = assetUrl(meta, part.scene);
+      if (scene && scene !== src) m += '<details class="vig card"><summary>הסצנה המלאה של הסרטון</summary>' + fig(scene, part.title, he(part.title)) + '</details>';
+      m += '</div>';
+    }
+    m += '</main>';
+    var lastQ = idx === part.questions.length - 1, lastPart = quiz.parts[quiz.parts.length - 1] === part, nextLabel = "השאלה הבאה";
+    if (lastQ && lastPart) nextLabel = "לסיכום";
+    else if (lastQ) nextLabel = "לחלק הבא";
+    var sceneBtn = checked && part.scene ? '<button class="btn sec" data-act="zoom" data-src="' + esc(assetUrl(meta, part.scene)) + '">סצנה</button>' : "";
+    var bar = '<div class="bottom"><div class="bottom-in"><button class="btn" data-act="qnext"' + (checked ? "" : " disabled") + '>' + (checked ? nextLabel : "בחר תשובה") + '</button>' + sceneBtn + '</div></div>';
+    app.innerHTML = h + m + bar;
+    document.title = "סקצ׳י · " + (meta.title || "");
+  }
+  function renderQuizSummary(meta, quiz) {
+    var st = qstate(route.id), all = quizStat(quiz, st), lets = lettersOf(quiz);
+    var h = header({
+      title: "סיכום",
+      sub: meta.title,
+      pct: all.total ? all.done / all.total : 0,
+      prev: "on",
+      prevAct: "qprev",
+      homeAct: "quizzes",
+      extra: quizTabs(meta, quiz, "sum")
+    });
+    var m = '<main class="nobar quiz">';
+    if (all.done < all.total) m += '<div class="note">ענית על ' + all.done + ' מתוך ' + all.total + ' שאלות. הציונים מתעדכנים תוך כדי.</div>';
+    quiz.parts.forEach(function (part) {
+      var s = partStat(part, st);
+      m += '<div class="score card"><div class="nm"><bdi dir="ltr">' + esc(tabName(meta, part)) + '</bdi></div><div class="big" dir="rtl">' + s.ok + ' <small>מתוך ' + s.total + ' נכון</small></div>';
+      if (s.done < s.total) m += '<div class="ln">ענית על ' + s.done + ' מתוך ' + s.total + '</div>';
+      m += '<div class="mini"><i style="width:' + (s.total ? Math.round(100 * s.ok / s.total) : 0) + '%"></i></div></div>';
+    });
+    m += '<div class="score card"><div class="nm">סה״כ</div><div class="big" dir="rtl">' + all.ok + ' <small>מתוך ' + all.total + ' נכון</small></div><div class="mini"><i style="width:' + (all.total ? Math.round(100 * all.ok / all.total) : 0) + '%"></i></div></div>';
+    var ms = [];
+    quiz.parts.forEach(function (part) {
+      part.questions.forEach(function (q) {
+        var a = qAns(st, part, q);
+        if (a.c && !a.ok) ms.push({ part: part, q: q, a: a });
+      });
+    });
+    if (ms.length) {
+      m += '<h2 class="sec">לחזור עליהם (' + ms.length + ')</h2>';
+      ms.forEach(function (x) {
+        var name = tabBase(meta, x.part) + " · שאלה " + x.q.n;
+        var right = he((lets[x.q.a] || "") + ". " + x.q.o[x.q.a]);
+        var mine = x.a.s != null ? he((lets[x.a.s] || "") + ". " + x.q.o[x.a.s]) : "";
+        m += '<button class="miss card" data-act="qgo" data-part="' + esc(x.part.id) + '" data-n="' + x.q.n + '" style="text-align:right;width:100%;cursor:pointer;color:var(--text)"><span class="tg"><bdi dir="ltr">' + esc(name) + '</bdi></span><span class="body"><b>הנכונה:</b> ' + right + '</span>' + (mine ? '<span class="sub"><b>בחרת:</b> ' + mine + '</span>' : '') + '</button>';
+      });
+    } else if (all.total && all.done === all.total) m += '<div class="note">אין טעויות. כל הכבוד.</div>';
+    var open = firstOpenQ(quiz, st);
+    if (open) m += '<button class="btn cta block" style="flex:none" data-act="qgo" data-part="' + esc(open.part) + '" data-n="' + open.n + '">המשך מאיפה שעצרת</button>';
+    m += '<button class="linkbtn" data-act="qreset">איפוס התקדמות בשאלון הזה</button></main>';
+    app.innerHTML = h + m;
+    document.title = "סיכום · " + (meta.title || "סקצ׳י");
+  }
+  function renderQuiz() {
+    var meta = quizMeta(route.id);
+    if (!meta && qIndexState === "loading") {
+      app.innerHTML = header({ title: "שאלוני סקצ׳י", pct: null, homeAct: "quizzes", extra: modeNav("sketchy") }) + '<main class="nobar"><div class="body">טוען את השאלון…</div></main>';
+      document.title = "שאלוני סקצ׳י";
+      return;
+    }
+    if (!meta) {
+      app.innerHTML = header({ title: "שאלוני סקצ׳י", pct: null, homeAct: "quizzes" }) + '<main class="nobar"><div class="note">השאלון לא נמצא.</div><button class="btn block" style="flex:none" data-act="mode" data-mode="sketchy">לרשימת השאלונים</button></main>';
+      document.title = "שאלוני סקצ׳י";
+      return;
+    }
+    var quiz = QLOADED[route.id];
+    if (!quiz) {
+      if (QFAILED[route.id]) app.innerHTML = header({ title: meta.title, pct: null, homeAct: "quizzes" }) + '<main class="nobar"><div class="body">לא הצלחתי לטעון את השאלון. כנראה אין חיבור, והוא עדיין לא נשמר במכשיר.</div><button class="btn block" style="flex:none" data-act="qretry" data-id="' + esc(meta.id) + '">נסה שוב</button></main>';
+      else { app.innerHTML = header({ title: meta.title, sub: "טוען…", pct: null, homeAct: "quizzes" }) + '<main class="nobar"><div class="body">טוען את השאלון…</div></main>'; loadQuiz(route.id); }
+      document.title = meta.title;
+      return;
+    }
+    settleQuizRoute(quiz);
+    if (route.part === "sum") renderQuizSummary(meta, quiz);
+    else renderQuizQ(meta, quiz);
+  }
+  function qStep(dir) {
+    var quiz = QLOADED[route.id];
+    if (!quiz) return;
+    if (route.part === "sum") {
+      if (dir < 0) {
+        var last = quiz.parts[quiz.parts.length - 1], n0 = last.questions[last.questions.length - 1].n;
+        remember(route.id, last.id, n0);
+        go({ s: "quiz", id: route.id, part: last.id, n: n0 });
+      }
+      return;
+    }
+    var part = partById(quiz, route.part), idx = 0;
+    part.questions.forEach(function (q, i) { if (+q.n === +route.n) idx = i; });
+    var j = idx + dir;
+    if (j >= 0 && j < part.questions.length) {
+      var n2 = part.questions[j].n;
+      remember(route.id, part.id, n2);
+      go({ s: "quiz", id: route.id, part: part.id, n: n2 });
+      return;
+    }
+    var pi = 0;
+    quiz.parts.forEach(function (p, i) { if (p.id === part.id) pi = i; });
+    if (dir > 0) {
+      if (quiz.parts[pi + 1]) {
+        var np = quiz.parts[pi + 1];
+        remember(route.id, np.id, np.questions[0].n);
+        go({ s: "quiz", id: route.id, part: np.id, n: np.questions[0].n });
+      } else {
+        remember(route.id, "sum", 0);
+        go({ s: "quiz", id: route.id, part: "sum", n: 0 });
+      }
+    } else if (quiz.parts[pi - 1]) {
+      var pp = quiz.parts[pi - 1], pn = pp.questions[pp.questions.length - 1].n;
+      remember(route.id, pp.id, pn);
+      go({ s: "quiz", id: route.id, part: pp.id, n: pn });
+    }
+  }
+  function handleSketchy(act, t) {
+    if (act === "mode") { go(t.getAttribute("data-mode") === "sketchy" ? { s: "quizzes" } : { s: "list", day: "" }); return; }
+    if (act === "quizzes") { go({ s: "quizzes" }); return; }
+    if (act === "qrefresh") {
+      QLOADED = {}; QFAILED = {}; QLOADING = {}; qIndexState = "loading"; render();
+      loadQuizIndex(function () { render(); toast(qIndexState === "ok" ? "הרשימה עודכנה" : "אין חיבור"); });
+      return;
+    }
+    if (act === "qretry") {
+      var idr = t.getAttribute("data-id") || route.id;
+      delete QFAILED[idr]; delete QLOADED[idr]; QLOADING[idr] = 0; render();
+      return;
+    }
+    if (act === "qopen") { go({ s: "quiz", id: t.getAttribute("data-id") }); return; }
+    var quiz = QLOADED[route.id];
+    if (act === "qreset") {
+      if (!route.id) return;
+      if (confirm("לאפס את כל התשובות בשאלון הזה?")) {
+        delete qstore.q[route.id]; qsave();
+        var p0 = quiz && quiz.parts[0];
+        go(p0 ? { s: "quiz", id: route.id, part: p0.id, n: p0.questions[0].n } : { s: "quiz", id: route.id });
+      }
+      return;
+    }
+    if (!quiz) return;
+    if (act === "qpart") {
+      var pid = t.getAttribute("data-part");
+      if (pid === "sum") { remember(route.id, "sum", 0); go({ s: "quiz", id: route.id, part: "sum", n: 0 }); return; }
+      var part = partById(quiz, pid), st = qstate(route.id), n = st.cur && st.cur[pid];
+      if (!n || !questionByN(part, n)) {
+        n = part.questions[0].n;
+        for (var i = 0; i < part.questions.length; i++) if (!qAns(st, part, part.questions[i]).c) { n = part.questions[i].n; break; }
+      }
+      remember(route.id, pid, n);
+      go({ s: "quiz", id: route.id, part: pid, n: n });
+    } else if (act === "qpick") {
+      var part2 = partById(quiz, route.part), q2 = questionByN(part2, route.n), st2 = qstate(route.id);
+      if (!q2 || qAns(st2, part2, q2).c) return;
+      var k = +t.getAttribute("data-k");
+      st2.a[part2.id + "#" + q2.n] = { s: k, c: 1, ok: k === q2.a ? 1 : 0 };
+      st2.last = { part: part2.id, n: q2.n };
+      st2.cur[part2.id] = q2.n;
+      qsave();
+      render();
+      var fb = document.getElementById("fb");
+      if (fb) { try { fb.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e2) { fb.scrollIntoView(); } }
+    } else if (act === "qnext") {
+      var part3 = partById(quiz, route.part), q3 = questionByN(part3, route.n);
+      if (!q3 || !qAns(qstate(route.id), part3, q3).c) return;
+      qStep(1);
+    } else if (act === "qprev") qStep(-1);
+    else if (act === "qgo") {
+      var gp = t.getAttribute("data-part"), gn = +t.getAttribute("data-n");
+      remember(route.id, gp, gn);
+      go({ s: "quiz", id: route.id, part: gp, n: gn });
+    }
+  }
+
   /* ---------- boot ---------- */
   function boot() {
     if (EMBED && INDEX.length === 1) route = { s: "day", day: INDEX[0].id };
     try { history.replaceState({ r: route }, ""); } catch (e) {}
     render();
   }
-  if (EMBED) { loadIndex(); boot(); } else { try { history.replaceState({ r: route }, ""); } catch (e) {} render(); loadIndex(function () { render(); }); }
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && route.s === "list" && !EMBED) loadIndex(function () { if (route.s === "list") render(); }); });
-  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && window.__PWA) {
-    navigator.serviceWorker.register("sw.js").catch(function () {});
+  if (!EMBED && qstore.resume && (qstore.resume.s === "quiz" || qstore.resume.s === "quizzes")) {
+    route = { s: qstore.resume.s, day: "", id: qstore.resume.id || "", part: qstore.resume.part || "", n: qstore.resume.n || 0 };
   }
-  window.__pp = { go: go, state: function () { return store; }, route: function () { return route; }, openViewer: openViewer };
+  if (EMBED) { loadIndex(); loadQuizIndex(); boot(); }
+  else {
+    try { history.replaceState({ r: route }, ""); } catch (e) {}
+    render();
+    loadIndex(function () { render(); });
+    loadQuizIndex(function () { if (route.s === "quizzes" || route.s === "quiz") render(); });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden || EMBED) return;
+    if (route.s === "list") loadIndex(function () { if (route.s === "list") render(); });
+    if (route.s === "quizzes") loadQuizIndex(function () { if (route.s === "quizzes") render(); });
+  });
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol) && window.__PWA) {
+    var hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (!hadController || window.__ppReloading) return;
+      window.__ppReloading = 1;
+      window.location.reload();
+    });
+    navigator.serviceWorker.register("sw.js").then(function (reg) {
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && reg.update) reg.update().catch(function () {});
+      });
+    }).catch(function () {});
+  }
+  window.__pp = { go: go, state: function () { return store; }, route: function () { return route; }, openViewer: openViewer, sketchy: function () { return qstore; } };
 })();
