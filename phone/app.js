@@ -77,7 +77,7 @@
     ecg: '<svg viewBox="0 0 24 24"><path d="M2 12h5l2-6 4 12 2.5-6H22"/></svg>'
   };
   function header(o) {
-    var homeLabel = o.homeAct === "home" ? "רשימת הימים" : o.homeAct === "quizzes" ? "שאלוני סקצ׳י" : "מסך היום";
+    var homeLabel = o.homeAct === "home" ? "רשימת הימים" : o.homeAct === "quizzes" ? "שאלונים" : "מסך היום";
     return '<header class="top"><div class="top-row">' +
       (o.prev ? '<button class="ibtn" data-act="' + (o.prevAct || "prev") + '" aria-label="הקודם" ' + (o.prev === "off" ? "disabled" : "") + '>' + ICON.prev + '</button>' : '') +
       '<div class="ttl"><b>' + esc(o.title) + '</b>' + (o.sub || o.subHtml ? '<span>' + (o.subHtml || esc(o.sub)) + '</span>' : '') + '</div>' +
@@ -522,6 +522,8 @@
   }
   function tabBase(meta, part) { var tabs = (meta && meta.tabs) || {}; return tabs[part.id] || part.title; }
   function tabName(meta, part) { return tabBase(meta, part) + " (" + part.questions.length + ")"; }
+  // A plus sign is a real break in labels like חזה+נשימה+חום, so the word can wrap inside a narrow tab.
+  function tabBtnHtml(meta, part) { return esc(tabName(meta, part)).replace(/\+/g, "+&#8203;"); }
   function remember(id, part, n) {
     var st = qstate(id);
     st.last = { part: part, n: n };
@@ -533,13 +535,13 @@
       var on = active === id;
       return '<button class="mode' + (on ? " on" : "") + '" role="tab" aria-selected="' + on + '" data-act="mode" data-mode="' + id + '">' + label + '</button>';
     }
-    return '<div class="modes" role="tablist">' + b("daily", "תרגול יומי") + b("sketchy", "שאלוני סקצ׳י") + '</div>';
+    return '<div class="modes" role="tablist">' + b("daily", "תרגול יומי") + b("sketchy", "שאלונים") + '</div>';
   }
   function quizTabs(meta, quiz, active) {
     var h = '<div class="qtabs" role="tablist">';
     quiz.parts.forEach(function (part) {
       var on = active === part.id;
-      h += '<button class="qtab' + (on ? " on" : "") + '" role="tab" aria-selected="' + on + '" data-act="qpart" data-part="' + esc(part.id) + '"><bdi dir="ltr">' + esc(tabName(meta, part)) + '</bdi></button>';
+      h += '<button class="qtab' + (on ? " on" : "") + '" role="tab" aria-selected="' + on + '" data-act="qpart" data-part="' + esc(part.id) + '"><bdi dir="ltr">' + tabBtnHtml(meta, part) + '</bdi></button>';
     });
     h += '<button class="qtab' + (active === "sum" ? " on" : "") + '" role="tab" aria-selected="' + (active === "sum") + '" data-act="qpart" data-part="sum">סיכום</button></div>';
     return h;
@@ -552,13 +554,13 @@
   function renderQuizList() {
     var right = '<button class="ibtn" data-act="qrefresh" aria-label="רענן">' + ICON.refresh + '</button>';
     var sub = !QINDEX.length ? "" : (QINDEX.length === 1 ? "שאלון אחד" : QINDEX.length + " שאלונים");
-    var h = header({ title: "שאלוני סקצ׳י", sub: sub, pct: null, nohome: true, right: right, extra: modeNav("sketchy") });
+    var h = header({ title: "שאלונים", sub: sub, pct: null, nohome: true, right: right, extra: modeNav("sketchy") });
     var m = '<main class="nobar">';
-    if (qIndexState === "loading") { app.innerHTML = h + '<main class="nobar"><div class="body">טוען את השאלונים…</div></main>'; document.title = "שאלוני סקצ׳י"; return; }
+    if (qIndexState === "loading") { app.innerHTML = h + '<main class="nobar"><div class="body">טוען את השאלונים…</div></main>'; document.title = "שאלונים"; return; }
     if (qIndexState === "offline") m += '<div class="note">אין חיבור כרגע. מוצגת הרשימה האחרונה שנשמרה.</div>';
     if (!QINDEX.length) {
       m += '<div class="note">אין עדיין שאלונים.' + (qIndexState === "error" ? " לא הצלחתי לטעון את הרשימה. בדוק חיבור ורענן." : "") + '</div></main>';
-      app.innerHTML = h + m; document.title = "שאלוני סקצ׳י"; return;
+      app.innerHTML = h + m; document.title = "שאלונים"; return;
     }
     var cta = null, i, stt;
     for (i = 0; i < QINDEX.length; i++) { stt = quizListStat(QINDEX[i]); if (!stt.total || stt.done < stt.total) { cta = QINDEX[i]; break; } }
@@ -576,7 +578,7 @@
       m += '<button class="dayrow" data-act="qopen" data-id="' + esc(e.id) + '"><span class="dtxt"><b>' + esc(e.title) + '</b><span class="sub">' + esc(e.blurb || "") + '</span><span class="chip' + cls + '">' + chip + '</span><span class="mini"><i style="width:' + pct + '%"></i></span></span></button>';
     });
     app.innerHTML = h + m + '</main>';
-    document.title = "שאלוני סקצ׳י";
+    document.title = "שאלונים";
   }
   function loadQuizIndex(done) {
     if (EMBED && EMBED.quizzes) { QINDEX = EMBED.quizzes; qIndexState = "ok"; return done && done(); }
@@ -705,13 +707,13 @@
   function renderQuiz() {
     var meta = quizMeta(route.id);
     if (!meta && qIndexState === "loading") {
-      app.innerHTML = header({ title: "שאלוני סקצ׳י", pct: null, homeAct: "quizzes", extra: modeNav("sketchy") }) + '<main class="nobar"><div class="body">טוען את השאלון…</div></main>';
-      document.title = "שאלוני סקצ׳י";
+      app.innerHTML = header({ title: "שאלונים", pct: null, homeAct: "quizzes", extra: modeNav("sketchy") }) + '<main class="nobar"><div class="body">טוען את השאלון…</div></main>';
+      document.title = "שאלונים";
       return;
     }
     if (!meta) {
-      app.innerHTML = header({ title: "שאלוני סקצ׳י", pct: null, homeAct: "quizzes" }) + '<main class="nobar"><div class="note">השאלון לא נמצא.</div><button class="btn block" style="flex:none" data-act="mode" data-mode="sketchy">לרשימת השאלונים</button></main>';
-      document.title = "שאלוני סקצ׳י";
+      app.innerHTML = header({ title: "שאלונים", pct: null, homeAct: "quizzes" }) + '<main class="nobar"><div class="note">השאלון לא נמצא.</div><button class="btn block" style="flex:none" data-act="mode" data-mode="sketchy">לרשימת השאלונים</button></main>';
+      document.title = "שאלונים";
       return;
     }
     var quiz = QLOADED[route.id];
