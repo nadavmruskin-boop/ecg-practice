@@ -1,0 +1,16 @@
+{
+  "updated": "2026-12-13T09:30:00+02:00",
+  "quizzes": [
+    {
+      "id": "strep-pneumo-gbs",
+      "title": "פנאומוקוק, ויראידנס ו־GBS",
+      "blurb": "Sketchy Micro 1.3 ו־1.4 · 30 שאלות",
+      "file": "data/quizzes/strep-pneumo-gbs/quiz.json",
+      "n": 30,
+      "tabs": {
+        "pneumo-viridans": "1.3 Pneumo & Viridans",
+        "gbs": "1.4 GBS"
+      }
+    }
+  ]
+}

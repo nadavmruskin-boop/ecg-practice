@@ -59,6 +59,7 @@ main.nobar{padding-bottom:calc(32px + var(--sab))}
 details.vig{padding:12px 16px}
 details.vig summary{font-size:17px;font-weight:700;color:var(--accent);cursor:pointer;min-height:32px;display:flex;align-items:center}
 details.vig .body{margin-top:8px}
+details.vig .fig{margin-top:10px}
 
 /* options */
 .opts{display:flex;flex-direction:column;gap:10px}
@@ -80,7 +81,7 @@ details.vig .body{margin-top:8px}
 .opt.ok .tag{color:var(--ok)} .opt.bad .tag{color:var(--bad)}
 
 /* feedback */
-.fb{display:flex;flex-direction:column;gap:16px}
+.fb{display:flex;flex-direction:column;gap:16px;scroll-margin-top:150px}
 .opts{scroll-margin-top:84px}
 .verdict{padding:14px 16px;border-radius:16px;font-size:20px;font-weight:700;line-height:1.4}
 .verdict.ok{background:var(--ok-bg);color:var(--ok);border:1.5px solid var(--ok)}
@@ -156,3 +157,16 @@ h2.sec{font-size:19px;margin:6px 4px 0;color:var(--text2)}
 .dayrow .mini{margin-top:6px}
 .chip{align-self:flex-start;margin-top:6px;font-size:16px;font-weight:700;color:var(--accent);background:var(--accent-bg);border-radius:999px;padding:6px 12px;white-space:nowrap}
 .chip.done{color:var(--ok);background:var(--ok-bg)}
+
+/* daily / sketchy switch, and part tabs inside a Sketchy quiz */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:2px 4px 8px}
+.mode{min-height:46px;border-radius:12px;border:1.5px solid var(--border);background:transparent;color:var(--text2);font-size:16px;font-weight:700;padding:8px 6px;cursor:pointer}
+.mode.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.mode:active{filter:brightness(.95)}
+.qtabs{display:flex;gap:6px;padding:2px 4px 8px}
+.qtab{flex:1 1 0;min-width:0;min-height:54px;border-radius:12px;border:1.5px solid var(--border);background:transparent;color:var(--text);font-size:14px;font-weight:700;line-height:1.25;padding:7px 5px;text-align:center;cursor:pointer}
+.qtab bdi{display:block;unicode-bidi:isolate}
+.qtab.on{background:var(--accent-bg);color:var(--accent);border-color:var(--accent)}
+.qtab:active{background:var(--accent-bg)}
+.note-up{background:var(--warn-bg);border-radius:14px;padding:12px 14px}
+.note-up .body{font-size:17px;line-height:1.6}
