@@ -1,6 +1,17 @@
 {
-  "updated": "2026-12-13T09:30:00+02:00",
+  "updated": "2026-12-13T16:10:00+02:00",
   "quizzes": [
+    {
+      "id": "enterococcus-listeria",
+      "title": "אנטרוקוקוס וליסטריה",
+      "blurb": "Sketchy Micro 1.6 ו־2.7 · 14 שאלות",
+      "file": "data/quizzes/enterococcus-listeria/quiz.json",
+      "n": 14,
+      "tabs": {
+        "enterococcus": "1.6 Enterococcus",
+        "listeria": "2.7 Listeria"
+      }
+    },
     {
       "id": "strep-pneumo-gbs",
       "title": "פנאומוקוק, ויראידנס ו־GBS",
