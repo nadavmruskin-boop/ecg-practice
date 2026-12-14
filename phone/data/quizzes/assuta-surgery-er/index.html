@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08766f">
+<link rel="icon" href="data:,">
+<title>הכנה לאסותא</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f7f9;--paper:white;--text:#162e42;--muted:#52677a;--line:#d6e1e7;--brand:#08736e;--wash:#e3f5f2;--good:#106841;--green:#e8f8ef;--bad:#aa2c43;--red:#fff0f2;--info:#285793;--blue:#eef5ff;--top:68px;--bottom:92px}
+@media(prefers-color-scheme:dark){
+:root{--bg:#0e1821;--paper:#182733;--text:#eff6fb;--muted:#b3c5d4;--line:#354c5e;--brand:#66ddd0;--wash:#163d40;--good:#82e7ae;--green:#173b30;--bad:#ffa3ae;--red:#45242e;--info:#a3ccff;--blue:#1d334d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 Arial,"Helvetica Neue",sans-serif;text-align:right;overflow-wrap:anywhere;-webkit-text-size-adjust:100%}
+html{scroll-padding-block:calc(var(--top) + 10px) calc(var(--bottom) + 12px)}
+button{font:inherit;font-weight:600;cursor:pointer;background:transparent;color:inherit;border:none;padding:0;border-radius:12px;transition:background .16s,border-color .16s,transform .16s;touch-action:manipulation}
+button:disabled{cursor:default}
+button:active:enabled{transform:scale(.98)}
+:focus-visible{outline:3px solid var(--info);outline-offset:3px}
+svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.wrap{width:min(760px,calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)));margin:auto}
+.row,.center,h3{display:flex;align-items:center;gap:9px}
+.center{justify-content:center}
+.split{justify-content:space-between}
+header,#stats,footer{background:var(--paper)}
+header{padding:calc(20px + env(safe-area-inset-top)) 0 4px}
+.backapp{display:inline-flex;align-items:center;width:fit-content;margin:0 0 6px auto;color:var(--muted);font-size:13px;font-weight:600;line-height:1.2;text-decoration:none;min-height:32px}
+.backapp:hover{color:var(--brand)}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(19px,4vw,26px);letter-spacing:-.5px;line-height:1.35}
+h1 small{font-size:15px;color:var(--muted);font-weight:400;white-space:nowrap}
+.logo{width:42px;height:42px;flex:none}
+#stats{position:sticky;top:0;z-index:3;border-bottom:1px solid var(--line);padding:10px 0 14px;color:var(--muted);font-size:15px}
+#correct{color:var(--good);gap:5px}
+#correct svg{width:18px}
+.track{height:7px;background:var(--line);border-radius:20px;margin-top:7px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--brand);border-radius:inherit;transition:width .25s}
+main{padding-bottom:calc(var(--bottom) + 24px)}
+#tabs{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-top:8px}
+#tabs button{font-size:16px;color:var(--muted);border-radius:0;padding:12px 3px;border-bottom:3px solid transparent;gap:5px}
+#tabs button.on{color:var(--brand);border-color:currentColor}
+.count{font-size:13px;background:var(--line);padding:0 6px;border-radius:8px}
+.on .count{background:var(--wash)}
+#tools{margin:15px 0;flex-wrap:wrap}
+.dots{display:flex;gap:8px;flex-wrap:wrap}
+.dot,.badge,.radio{display:grid;place-items:center;flex:none;border-radius:50%}
+.dot{width:36px;height:36px;background:var(--paper);color:var(--muted);border:1px solid var(--line)}
+.dot.current{outline:2px solid var(--brand);outline-offset:2px}
+.dot.current:not(.yes,.no),.primary{background:var(--brand);color:var(--paper);border-color:var(--brand)}
+.link{color:var(--brand);min-height:40px;font-size:15px;gap:6px}
+.link svg{width:18px}
+.card,dialog{background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 5px 20px #12334d08;padding:24px}
+#question{touch-action:pan-y pinch-zoom}
+.eyebrow{color:var(--brand);font-weight:bold;margin-bottom:12px}
+.wave{width:98px;height:28px;opacity:.45}
+#stem{font-size:21px;font-weight:500;line-height:1.65;white-space:pre-line}
+.options{display:grid;gap:11px;margin-top:22px}
+.option{width:100%;min-height:62px;border:1.5px solid var(--line);padding:11px 14px;gap:13px;font-size:19px;text-align:right;font-weight:400}
+.badge{width:34px;height:34px;background:var(--bg);font-weight:bold;color:var(--muted)}
+.radio{margin-inline-start:auto;width:20px;height:20px;border:1.5px solid var(--line)}
+@media(hover:hover){.option:enabled:hover,.dot:not(.current):hover,.secondary:enabled:hover{background:var(--wash);border-color:var(--brand)}.link:hover,#tabs button:hover{color:var(--brand);text-decoration:underline}.primary:hover{filter:brightness(1.09)}}
+.yes,.no{border-color:currentColor;font-weight:bold}
+.yes{color:var(--good);background:var(--green)}
+.no{color:var(--bad);background:var(--red)}
+:is(.yes,.no) .badge{color:inherit;background:var(--paper)}
+:is(.yes,.no) .radio{border:none}
+#feedback{margin-top:16px;font-size:18px}
+section+section{border-top:1px solid var(--line);margin-top:20px;padding-top:20px}
+h3{font-size:19px;color:var(--brand);margin-bottom:5px}
+section p,li{white-space:pre-line}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:baseline;gap:10px;margin-top:10px}
+.call{border:0;padding:15px;border-radius:12px;background:var(--wash)}
+.info{background:var(--blue)}.info h3{color:var(--info)}
+figure{margin-top:18px}
+figure button,figure img{display:block;width:100%;border-radius:12px}
+figure button{position:relative;background:black}
+figure img{max-height:55vh;object-fit:contain}
+figure svg{position:absolute;left:10px;top:10px;background:#000a;color:white;padding:7px;width:38px;height:38px;border-radius:10px}
+figcaption,.muted{color:var(--muted);font-size:15px;margin-top:7px}
+footer{position:fixed;bottom:0;inset-inline:0;border-top:1px solid var(--line);box-shadow:0 -4px 20px #12334d06;padding:12px 0 calc(12px + env(safe-area-inset-bottom));z-index:3}
+.action{min-height:56px;padding:8px 20px;font-size:18px}
+footer button{min-width:148px}
+.secondary{border:1px solid var(--line);color:var(--brand)}
+.action:disabled{color:var(--muted);background:var(--bg);border:1px solid var(--line)}
+#position{font-weight:bold;text-align:center;line-height:1.4}
+#position small{display:block;font-weight:400;color:var(--muted)}
+#review{background:var(--wash);padding:5px 12px;border-radius:10px;margin-top:12px}
+[hidden]{display:none!important}
+.score{margin:16px 0}
+.score b{white-space:nowrap}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+.miss{border-top:1px solid var(--line);display:block;width:100%;text-align:right;padding:14px 0;border-radius:0;color:var(--brand)}
+.miss span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--text);font-weight:400}
+dialog{width:min(94%,560px);color:var(--text);max-height:90dvh}
+dialog::backdrop{background:#071b2bb0}
+body:has(dialog[open]){overflow:hidden}
+.close{height:44px;width:44px;background:var(--bg)}
+#grid h3{margin-top:16px}
+#zoom{width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;border-radius:0;overflow:hidden;background:#080d13;touch-action:none}
+#photo{width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;transform-origin:center}
+#zoom .row{position:absolute;top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
+@media(max-width:720px){
+.wrap{width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+header{padding-top:calc(13px + env(safe-area-inset-top))}
+#tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;border:0}
+#tabs button{font-size:14px;border:1px solid var(--line);border-radius:9px;padding:6px 2px;min-height:40px;background:var(--paper)}
+#tabs button.on{background:var(--wash)}
+#tabs button:last-child{grid-column:1/-1}
+.card,dialog{padding:16px}
+#tools{margin:12px 0;gap:6px}
+.dots{gap:5px}.dot{height:32px;width:32px;font-size:14px}
+#tools .link{font-size:14px;margin-inline-start:auto}
+.option{padding:10px;gap:9px}
+footer button{min-width:0;flex:none}
+.action{font-size:16px;padding:6px 10px;gap:3px}
+#position{font-size:14px}
+footer .wrap{gap:4px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<a class="backapp" dir="ltr" href="../../../index.html#quizzes">← חזרה לאפליקציה</a>
+<div class="row">
+<svg class="logo" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#08736e" stroke="none"/><path stroke="white" stroke-width="2.5" d="M6 23h9l4-11 6 21 4-10h9"/></svg>
+<h1 id="title">הכנה לאסותא</h1></div></div></header>
+<div id="stats" hidden><div class="wrap"><div class="row split" aria-live="polite"><span id="answered"></span><b id="correct" class="row"></b></div><div class="track"><i id="fill"></i></div></div></div>
+<main class="wrap">
+<div id="loading" role="status">טוען שאלות…</div>
+<nav id="tabs" aria-label="פרקים"></nav>
+<div id="review" class="row split" hidden>חזרה על טעויות<button class="link" id="exit">סיום חזרה</button></div>
+<div id="tools" class="row split" hidden><div class="dots" id="dots"></div><button class="link row" id="all">כל השאלות</button></div>
+<div id="stage"></div>
+</main>
+<footer hidden><div class="wrap row split"><button class="action center secondary" id="prev">הקודמת</button><div id="position" aria-live="polite"></div><button class="action center primary" id="next">הבאה</button></div></footer>
+<dialog id="grid" aria-label="כל השאלות"></dialog>
+<dialog id="zoom" aria-label="הגדלת תמונה"><img id="photo" alt=""><div class="row"><button class="close" id="plus" aria-label="הגדלה">＋</button><button class="close" id="minus" aria-label="הקטנה">−</button><button class="close center" id="close" aria-label="סגירה">✕</button></div></dialog>
+<script>
+'use strict';
+const $=s=>document.querySelector(s), key='assuta-surgery-er-v1';
+const paths={
+ right:'M9 5l7 7-7 7',left:'M15 5l-7 7 7 7',check:'M5 12l5 5L20 7',cross:'M6 6l12 12M6 18L18 6',
+ grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ chart:'M4 20v-6m7 6V4m7 16V9',clip:'M8 5H5v16h14V5h-3M9 3h6v4H9zM9 12h6m-6 4h4',
+ pulse:'M2 12h5l3-9 4 18 3-9h5',medical:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',
+ info:'M12 22a10 10 0 1 1 0-20 10 10 0 0 1 0 20M12 11v6m0-10v.3',
+ book:'M6 3h12v18l-6-4-6 4z',zoom:'M17 17l5 5M10 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16M6 10h8m-4-4v8'};
+const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
+const esc=t=>String(t??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+let data,qs,parts,state,order,idx,answers;
+const fresh=()=>({at:0,answers:{},review:null});
+const save=()=>{try{localStorage.setItem(key,JSON.stringify(state))}catch{}};
+const result=(i,a=answers)=>a[i]==null?'':a[i]===qs[i].a?'yes':'no';
+const allIds=()=>qs.map((_,i)=>i);
+const wrong=()=>allIds().filter(i=>result(i,state.answers)==='no');
+const group=p=>order.filter(i=>qs[i].part===p);
+function stats(){
+ const done=Object.keys(state.answers).length;
+ $('#answered').innerHTML='נענו <b><bdi>'+done+'/'+qs.length+'</bdi></b>';
+ $('#correct').innerHTML=icon('check')+'נכונות '+allIds().filter(i=>result(i,state.answers)==='yes').length;
+ $('#fill').style.width=100*done/qs.length+'%';
+}
+function dot(i){
+ const r=result(i);
+ return '<button class="dot '+r+(idx===i?' current" aria-current="step':'"')+' data-go="'+i+'" aria-label="שאלה '+qs[i].n+', '+({yes:'נכון',no:'טעות','':'טרם נענתה'}[r])+'">'+qs[i].n+'</button>';
+}
+function render(dir=0,scroll=true){
+ order=state.review?.ids||allIds();
+ answers=state.review?.answers||state.answers;
+ idx=state.at;
+ const q=qs[idx],p=q?.part,ids=group(p),summary=!q;
+ stats();
+ $('#review').hidden=!state.review;
+ $('#tabs').innerHTML=parts.map((part,j)=>group(j).length?'<button class="center '+(p===j?'on" aria-current="page':'"')+' data-go="'+group(j)[0]+'">'+esc(part.title)+' <span class="count">'+group(j).length+'</span></button>':'').join('')+'<button class="center '+(summary?'on" aria-current="page':'"')+' data-go="-1">'+icon('chart')+'סיכום</button>';
+ $('#tools').hidden=summary;
+ $('#dots').innerHTML=ids.map(dot).join('');
+ $('#prev').disabled=idx===order[0];
+ $('#next').disabled=summary;
+ $('#position').innerHTML=summary?'סיכום':'שאלה '+(ids.indexOf(idx)+1)+' מתוך '+ids.length+'<small>'+esc(parts[p].title)+'</small>';
+ $('#stage').innerHTML=summary?report():'<article class="card" id="question"><div class="row split eyebrow"><span class="row">'+icon('clip')+'שאלה '+q.n+'</span><svg class="wave" viewBox="0 0 100 28" aria-hidden="true"><path d="M1 15h25l5-6 6 6h8l5-13 7 24 5-11h9l4-5 5 5h19"/></svg></div><h2 id="stem">'+esc(q.q)+'</h2><div class="options"></div></article><div id="detail" aria-live="polite"></div>';
+ if(q){options();swipe($('#question'))}
+ save();measure();
+ if(scroll&&scrollY>0)window.scrollTo(0,Math.max(0,$(summary?'#tabs':'#tools').getBoundingClientRect().top+scrollY-$('#stats').offsetHeight));
+ if(dir&&!matchMedia('(prefers-reduced-motion: reduce)').matches)$('#stage').animate([{transform:'translateX('+(-dir*12)+'px)',opacity:.6},{transform:'none',opacity:1}],{duration:170});
+}
+function options(){
+ const q=qs[idx],v=answers[idx],locked=v!=null;
+ $('.options').innerHTML=q.o.map((t,j)=>{
+ const r=!locked?'':j===q.a?'yes':j===v?'no':'';
+ return '<button class="row option '+r+'" data-answer="'+j+'" '+(locked?'disabled':'')+'><span class="badge">'+esc(data.labels[j])+'</span><span>'+esc(t)+'</span><span class="radio">'+(r?icon(r==='yes'?'check':'cross'):'')+'</span></button>';
+ }).join('');
+ if(!locked)return;
+ const block=(name,k,t,style='')=>'<section class="'+style+'"><h3>'+icon(k)+name+'</h3><p>'+esc(t)+'</p></section>';
+ const cap=esc(q.cap||q.caption);
+ $('#detail').innerHTML='<article id="feedback" class="card">'+block('שורה תחתונה','check',q.bl)+
+ (q.image?'<figure><button id="enlarge" aria-label="הגדלת התמונה"><img src="'+esc(q.image)+'" alt="'+cap+'">'+icon('zoom')+'</button><figcaption>'+cap+'</figcaption></figure>':'')+
+ block('מנגנון','pulse',q.mech)+block('קליניקה','medical',q.clin)+
+ '<section><h3>'+icon('cross')+'למה שאר התשובות לא נכונות</h3><ul>'+q.why.map((t,j)=>j===q.a?'':'<li><span class="badge">'+esc(data.labels[j])+'</span><span>'+esc(t)+'</span></li>').join('')+'</ul></section>'+
+ block('עוגן זיכרון','book',q.hook,'call')+(q.note?block('הערת עדכון','info',q.note,'call info'):'')+'</article>';
+ if(q.image)$('#enlarge').onclick=()=>openPhoto(q);
+}
+function answer(j){
+ if(idx<0||answers[idx]!=null)return;
+ answers[idx]=j; save();stats();options();
+ $('#dots').innerHTML=group(qs[idx].part).map(dot).join('');
+ const marked=$('.option.no')||$('.option.yes');
+ marked.setAttribute('tabindex','-1');
+ if(marked.getBoundingClientRect().bottom>innerHeight-$('footer').offsetHeight)marked.scrollIntoView({block:'nearest'});
+}
+function score(title,ids,a){
+ const n=ids.filter(i=>result(i,a)==='yes').length,percent=Math.round(100*n/ids.length);
+ return '<div class="score"><div class="row split"><span>'+esc(title)+'</span><b><bdi>'+n+'/'+ids.length+' · '+percent+'%</bdi></b></div><div class="track"><i style="width:'+percent+'%"></i></div></div>';
+}
+function report(){
+ if(state.review)return '<article class="card"><h2>סיכום החזרה</h2>'+score('תשובות נכונות בחזרה',order,answers)+'<p>הציון המקורי נשמר בנפרד.</p><div class="actions"><button class="action primary" id="finish">לסיכום המלא</button></div>'+parts.map((p,j)=>group(j).length?'<h3>'+esc(p.title)+'</h3><div class="dots">'+group(j).map(dot).join('')+'</div>':'').join('')+'</article>';
+ const misses=wrong();
+ return '<article class="card"><h2>סיכום</h2>'+score('ציון כולל',allIds(),state.answers)+
+ '<p class="muted">הציון מחושב מתוך כלל השאלות. שאלות שלא נענו אינן נכללות ברשימת הטעויות.</p>'+
+ parts.map((p,j)=>score(p.title,allIds().filter(i=>qs[i].part===j),state.answers)).join('')+
+ '<div class="actions"><button class="action primary" id="retry" '+(misses.length?'':'disabled')+'>חזור על הטעויות</button><button class="action secondary" id="reset">איפוס</button></div><h3>טעויות ('+misses.length+')</h3>'+
+ (misses.map(i=>'<button class="miss" data-go="'+i+'">'+esc(parts[qs[i].part].title)+' · שאלה '+qs[i].n+' ←<span>'+esc(qs[i].q)+'</span></button>').join('')||'<p>אין טעויות להצגה</p>')+'</article>';
+}
+function go(i,dir=0){
+ 
+ state.at=i;render(dir);
+}
+function move(dir){
+ const pos=idx===-1?order.length:order.indexOf(idx);
+ if(pos+dir<0||pos+dir>order.length)return;
+ go(order[pos+dir]??-1,dir);
+}
+$('#prev').innerHTML=icon('right')+'הקודמת';
+$('#next').innerHTML='הבאה'+icon('left');
+$('#prev').onclick=()=>move(-1);
+$('#next').onclick=()=>move(1);
+$('#exit').onclick=()=>{state.review=null;go(-1)};
+const grid=$('#grid'),zoom=$('#zoom');
+$('#all').innerHTML=icon('grid')+'כל השאלות';
+$('#all').onclick=()=>{
+ grid.innerHTML='<div class="row split"><h2>כל השאלות</h2><button class="close center" aria-label="סגירה">'+icon('cross')+'</button></div>'+parts.map((p,j)=>group(j).length?'<h3>'+esc(p.title)+'</h3><div class="dots">'+group(j).map(dot).join('')+'</div>':'').join('');
+ $('#grid .close').onclick=()=>grid.close();grid.showModal();
+};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');
+ if(!b||b.disabled)return;
+ if(b.dataset.go!=null){
+ if(grid.open)grid.close();
+ go(+b.dataset.go);
+ }else if(b.dataset.answer!=null)answer(+b.dataset.answer);
+ else if(b.id==='finish')$('#exit').click();
+ else if(b.id==='retry'){state.review={ids:wrong(),answers:{}};go(state.review.ids[0])}
+ else if(b.id==='reset'&&confirm('לאפס את כל התשובות וההתקדמות?')){state=fresh();render()}
+});
+document.addEventListener('keydown',e=>{
+ if(!order||grid.open||zoom.open||e.metaKey||e.ctrlKey||e.altKey||e.repeat)return;
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();move(e.key==='ArrowLeft'?1:-1)}
+ else if(/^[1-4]$/.test(e.key))answer(+e.key-1);
+});
+function swipe(el){
+ let start;
+ el.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null};
+ el.ontouchmove=e=>{if(e.touches.length!==1||(start&&Math.abs(e.touches[0].clientY-start.clientY)>35))start=null};
+ el.ontouchcancel=()=>start=null;
+ el.addEventListener('touchend',e=>{
+ if(!start||window.visualViewport?.scale>1.01)return;
+ const dx=e.changedTouches[0].clientX-start.clientX;
+ start=null;
+ if(Math.abs(dx)>65){e.preventDefault();move(Math.sign(dx))}
+ },{passive:false});
+}
+const photo=$('#photo');
+let scale=1,x=0,y=0,lastTap=0,gesture;
+function transform(s,X=0,Y=0){
+ scale=Math.max(1,Math.min(6,s));
+ const limit=(a,d)=>Math.max(-d,Math.min(a,d));
+ x=limit(X,photo.clientWidth*(scale-1)/2);y=limit(Y,photo.clientHeight*(scale-1)/2);
+ photo.style.transform='translate('+x+'px,'+y+'px) scale('+scale+')';
+}
+function openPhoto(q){
+ photo.src=q.image;photo.alt=q.cap||q.caption||'';zoom.showModal();transform(1);lastTap=0;
+}
+$('#close').onclick=()=>zoom.close();
+$('#plus').onclick=()=>transform(scale*1.5,x*1.5,y*1.5);
+$('#minus').onclick=()=>transform(scale/1.5,x/1.5,y/1.5);
+function point(t){
+ const a=t[0],b=t[1]||a;
+ return {u:(a.clientX+b.clientX-photo.clientWidth)/2,v:(a.clientY+b.clientY-photo.clientHeight)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)};
+}
+function toggle(u,v){scale>1?transform(1):transform(2.5,-1.5*u,-1.5*v)}
+photo.addEventListener('touchstart',e=>{
+ e.preventDefault();gesture={...point(e.touches),x,y,scale,t:Date.now()};
+ if(e.touches.length>1)lastTap=0;
+},{passive:false});
+photo.addEventListener('touchmove',e=>{
+ e.preventDefault();if(!gesture)return;
+ const {u,v,d}=point(e.touches),g=gesture,r=g.d?Math.max(1,Math.min(6,g.scale*d/g.d))/g.scale:1;
+ transform(g.scale*r,u+(g.x-g.u)*r,v+(g.y-g.v)*r);
+},{passive:false});
+photo.ontouchend=e=>{
+ const g=gesture;gesture=null;
+ if(!g||g.d||e.touches.length||Date.now()-g.t>300)return;
+ const p=point(e.changedTouches);
+ if(Math.hypot(p.u-g.u,p.v-g.v)>12)return;
+ if(Date.now()-lastTap<330){toggle(p.u,p.v);lastTap=0}else lastTap=Date.now();
+};
+photo.ondblclick=e=>{const p=point([e]);toggle(p.u,p.v)};
+photo.onpointerdown=e=>{if(e.pointerType==='mouse'){photo.setPointerCapture(e.pointerId);gesture={x,y,u:e.clientX,v:e.clientY}}};
+photo.onpointermove=e=>{if(e.pointerType==='mouse'&&e.buttons&&gesture)transform(scale,gesture.x+e.clientX-gesture.u,gesture.y+e.clientY-gesture.v)};
+function measure(){
+ document.documentElement.style.setProperty('--top',$('#stats').offsetHeight+'px');
+ document.documentElement.style.setProperty('--bottom',$('footer').offsetHeight+'px');
+}
+new ResizeObserver(measure).observe($('footer'));
+window.addEventListener('resize',measure);
+async function init(){
+ try{
+ const res=await fetch("quiz.json");
+ if(!res.ok)throw Error();
+ data=await res.json();parts=data.parts;
+ qs=parts.flatMap((p,part)=>p.questions.map(q=>({...q,part})));
+ document.title=data.title;
+ $('#title').innerHTML=esc(data.title).replace(/(\([^()]+\))$/,'<small>$1</small>');
+ state=fresh();
+ try{
+ const s=JSON.parse(localStorage.getItem(key));
+ const valid=a=>a&&Object.entries(a).every(([i,j])=>qs[i]&&Number.isInteger(j)&&j>=0&&j<4);
+ if(s&&valid(s.answers)&&(!s.review||(valid(s.review.answers)&&s.review.ids.length&&s.review.ids.every(i=>qs[i])))&&(s.at===-1||(s.review?.ids||allIds()).includes(s.at)))state=s;
+ }catch{}
+ $('#stats').hidden=false;
+ $('#loading').hidden=true;$('footer').hidden=false;
+ render(0,false);
+ }catch{
+ $('#stats').hidden=$('footer').hidden=true;
+ $('#loading').hidden=false;
+ $('#loading').innerHTML='<p>לא הצלחנו לטעון את השאלות. ודאו שהשרת המקומי פועל ושקובץ quiz.json זמין.</p><button class="link">נסו שוב</button>';
+ $('#loading button').onclick=()=>location.reload();
+ }
+}
+init();
+</script>
+</body>
+</html>
