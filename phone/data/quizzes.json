@@ -1,6 +1,17 @@
 {
-  "updated": "2026-12-14T20:45:00+02:00",
+  "updated": "2026-12-14T22:01:00+02:00",
   "quizzes": [
+    {
+      "id": "legionella",
+      "title": "לגיונלה",
+      "blurb": "Sketchy Micro 6.3 · 10 שאלות",
+      "date": "2026-12-15",
+      "file": "data/quizzes/legionella/quiz.json",
+      "n": 10,
+      "tabs": {
+        "legionella": "6.3 Legionella"
+      }
+    },
     {
       "id": "assuta-surgery-er",
       "title": "הכנה לאסותא: כירורגיה ומיון",
