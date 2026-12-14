@@ -435,6 +435,7 @@
     return qstore.q[id];
   }
   function quizMeta(id) { for (var i = 0; i < QINDEX.length; i++) if (QINDEX[i].id === id) return QINDEX[i]; return null; }
+  function quizPage(meta) { return (meta && (meta.page || meta.url)) || ""; }
   function quizBase(meta) { var f = (meta && meta.file) || "", i = f.lastIndexOf("/"); return i >= 0 ? f.slice(0, i + 1) : ""; }
   function assetUrl(meta, rel) {
     if (!rel) return "";
@@ -716,6 +717,13 @@
       document.title = "שאלונים";
       return;
     }
+    if (quizPage(meta)) {
+      route = { s: "quizzes", day: "", id: "", part: "", n: 0 };
+      saveSketchyRoute();
+      try { history.replaceState({ r: route }, ""); } catch (e) {}
+      renderQuizList();
+      return;
+    }
     var quiz = QLOADED[route.id];
     if (!quiz) {
       if (QFAILED[route.id]) app.innerHTML = header({ title: meta.title, pct: null, homeAct: "quizzes" }) + '<main class="nobar"><div class="body">לא הצלחתי לטעון את השאלון. כנראה אין חיבור, והוא עדיין לא נשמר במכשיר.</div><button class="btn block" style="flex:none" data-act="qretry" data-id="' + esc(meta.id) + '">נסה שוב</button></main>';
@@ -777,7 +785,17 @@
       delete QFAILED[idr]; delete QLOADED[idr]; QLOADING[idr] = 0; render();
       return;
     }
-    if (act === "qopen") { go({ s: "quiz", id: t.getAttribute("data-id") }); return; }
+    if (act === "qopen") {
+      var qid = t.getAttribute("data-id"), page = quizPage(quizMeta(qid));
+      if (page) {
+        route = { s: "quizzes", day: "", id: "", part: "", n: 0 };
+        saveSketchyRoute();
+        window.location.assign(page);
+        return;
+      }
+      go({ s: "quiz", id: qid });
+      return;
+    }
     var quiz = QLOADED[route.id];
     if (act === "qreset") {
       if (!route.id) return;
@@ -828,12 +846,19 @@
     try { history.replaceState({ r: route }, ""); } catch (e) {}
     render();
   }
-  if (!EMBED && qstore.resume && (qstore.resume.s === "quiz" || qstore.resume.s === "quizzes")) {
+  var openQuizzes = !EMBED && location.hash === "#quizzes";
+  if (openQuizzes) {
+    route = { s: "quizzes", day: "", id: "", part: "", n: 0 };
+    saveSketchyRoute();
+  } else if (!EMBED && qstore.resume && (qstore.resume.s === "quiz" || qstore.resume.s === "quizzes")) {
     route = { s: qstore.resume.s, day: "", id: qstore.resume.id || "", part: qstore.resume.part || "", n: qstore.resume.n || 0 };
   }
   if (EMBED) { loadIndex(); loadQuizIndex(); boot(); }
   else {
-    try { history.replaceState({ r: route }, ""); } catch (e) {}
+    try {
+      if (openQuizzes) history.replaceState({ r: route }, "", location.pathname + location.search);
+      else history.replaceState({ r: route }, "");
+    } catch (e) {}
     render();
     loadIndex(function () { render(); });
     loadQuizIndex(function () { if (route.s === "quizzes" || route.s === "quiz") render(); });
