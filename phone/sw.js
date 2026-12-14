@@ -2,9 +2,11 @@
 // standalone quiz pages such as data/quizzes/assuta-surgery-er/index.html, and their assets) is network-first
 // so new days and quizzes show up on the next open, with the last copy served when offline. Day images under
 // data/img/ are content-hashed, so cache-first.
-var SHELL = "shell-c3a91e74", DATA = "data-v1";
+var SHELL = "shell-7e2d5b90", DATA = "data-v1";
+// The standalone Assuta quiz (page, data and images) is warmed into the data cache on install so it also opens offline on the first visit.
+var ASSUTA = "data/quizzes/assuta-surgery-er/", PREFETCH = [ASSUTA + "index.html", ASSUTA + "quiz.json", ASSUTA + "assets/sbo.jpg", ASSUTA + "assets/free-air.jpg", ASSUTA + "assets/stemi-ecg.jpg", ASSUTA + "assets/pe-ct.jpg"];
 var FILES = ["./","index.html","style.css","app.js","manifest.json","icons/apple-touch-icon.png","icons/favicon-32.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png"];
-self.addEventListener("install", function (e) { e.waitUntil(caches.open(SHELL).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
+self.addEventListener("install", function (e) { e.waitUntil(Promise.all([caches.open(SHELL).then(function (c) { return c.addAll(FILES); }), caches.open(DATA).then(function (c) { return Promise.all(PREFETCH.map(function (u) { return c.add(u).catch(function () {}); })); })]).then(function () { return self.skipWaiting(); })); });
 self.addEventListener("activate", function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== SHELL && k !== DATA; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 function networkFirst(req, ms) {
   return new Promise(function (resolve) {
