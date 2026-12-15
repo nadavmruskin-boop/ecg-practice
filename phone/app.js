@@ -523,8 +523,8 @@
   }
   function tabBase(meta, part) { var tabs = (meta && meta.tabs) || {}; return tabs[part.id] || part.title; }
   function tabName(meta, part) { return tabBase(meta, part) + " (" + part.questions.length + ")"; }
-  // A plus sign is a real break in labels like חזה+נשימה+חום, so the word can wrap inside a narrow tab.
-  function tabBtnHtml(meta, part) { return esc(tabName(meta, part)).replace(/\+/g, "+&#8203;"); }
+  // A plus or slash is a real break in labels like חזה+נשימה+חום or Nafcillin/Oxacillin, so the word can wrap inside a narrow tab.
+  function tabBtnHtml(meta, part) { return esc(tabName(meta, part)).replace(/\+/g, "+&#8203;").replace(/\//g, "/&#8203;"); }
   function remember(id, part, n) {
     var st = qstate(id);
     st.last = { part: part, n: n };

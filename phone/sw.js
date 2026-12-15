@@ -2,7 +2,7 @@
 // standalone quiz pages such as data/quizzes/assuta-surgery-er/index.html, and their assets) is network-first
 // so new days and quizzes show up on the next open, with the last copy served when offline. Day images under
 // data/img/ are content-hashed, so cache-first.
-var SHELL = "shell-7ee3399a", DATA = "data-v1";
+var SHELL = "shell-4c1b7e20", DATA = "data-v1";
 // The standalone Assuta quiz (page, data and images) is warmed into the data cache on install so it also opens offline on the first visit.
 var ASSUTA = "data/quizzes/assuta-surgery-er/", PREFETCH = [ASSUTA + "index.html", ASSUTA + "quiz.json", ASSUTA + "assets/sbo.jpg", ASSUTA + "assets/free-air.jpg", ASSUTA + "assets/stemi-ecg.jpg", ASSUTA + "assets/pe-ct.jpg"];
 var FILES = ["./","index.html","style.css","app.js","manifest.json","icons/apple-touch-icon.png","icons/favicon-32.png","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png"];

@@ -165,7 +165,9 @@ h2.sec{font-size:19px;margin:6px 4px 0;color:var(--text2)}
 .mode:active{filter:brightness(.95)}
 .qtabs{display:flex;gap:6px;padding:2px 4px 8px}
 .qtab{flex:1 1 0;min-width:0;min-height:54px;border-radius:12px;border:1.5px solid var(--border);background:transparent;color:var(--text);font-size:14px;font-weight:700;line-height:1.25;padding:7px 5px;text-align:center;cursor:pointer}
-.qtab bdi{display:block;unicode-bidi:isolate}
+.qtab bdi{display:block;unicode-bidi:isolate;overflow-wrap:break-word}
+/* Three parts plus סיכום do not fit one row at phone width; their labels overlap. */
+.qtabs:has(.qtab:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}
 .qtab.on{background:var(--accent-bg);color:var(--accent);border-color:var(--accent)}
 .qtab:active{background:var(--accent-bg)}
 .note-up{background:var(--warn-bg);border-radius:14px;padding:12px 14px}
