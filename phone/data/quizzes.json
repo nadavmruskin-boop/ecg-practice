@@ -1,6 +1,19 @@
 {
-  "updated": "2026-12-15T21:33:06+02:00",
+  "updated": "2026-12-15T21:53:08+02:00",
   "quizzes": [
+    {
+      "id": "cephalosporins",
+      "title": "צפלוספורינים",
+      "blurb": "Sketchy Pharm · 15 שאלות",
+      "date": "2026-12-16",
+      "file": "data/quizzes/cephalosporins/quiz.json",
+      "n": 15,
+      "tabs": {
+        "ceph-1-2": "דור 1 ו-2",
+        "ceph-3": "דור 3",
+        "ceph-4-5-tox": "דור 4-5 ותופעות לוואי"
+      }
+    },
     {
       "id": "penicillins",
       "title": "פניצילינים",
