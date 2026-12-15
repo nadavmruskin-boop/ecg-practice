@@ -1,6 +1,19 @@
 {
-  "updated": "2026-12-14T22:01:00+02:00",
+  "updated": "2026-12-15T21:33:06+02:00",
   "quizzes": [
+    {
+      "id": "penicillins",
+      "title": "פניצילינים",
+      "blurb": "Sketchy Pharm · 15 שאלות",
+      "date": "2026-12-16",
+      "file": "data/quizzes/penicillins/quiz.json",
+      "n": 15,
+      "tabs": {
+        "pen-gv": "Penicillin G/V",
+        "pen-staph": "Nafcillin/Oxacillin",
+        "pen-amino": "Ampicillin/Piperacillin"
+      }
+    },
     {
       "id": "legionella",
       "title": "לגיונלה",
