@@ -1,6 +1,19 @@
 {
-  "updated": "2026-12-15T21:53:08+02:00",
+  "updated": "2026-12-16T12:42:57+02:00",
   "quizzes": [
+    {
+      "id": "cephalosporins-20",
+      "title": "צפלוספורינים – תרגול 20 שאלות",
+      "blurb": "Sketchy Pharm · 20 שאלות חדשות",
+      "date": "2026-12-16",
+      "file": "data/quizzes/cephalosporins-20/quiz.json",
+      "n": 20,
+      "tabs": {
+        "c20-gen1-2": "דורות 1–2",
+        "c20-gen3": "דור 3",
+        "c20-gen4-5-res": "דורות 4–5, עמידות ותופעות לוואי"
+      }
+    },
     {
       "id": "cephalosporins",
       "title": "צפלוספורינים",
