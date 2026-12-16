@@ -1,6 +1,19 @@
 {
-  "updated": "2026-12-16T12:42:57+02:00",
+  "updated": "2026-12-16T19:26:35+02:00",
   "quizzes": [
+    {
+      "id": "carbapenems",
+      "title": "מונובקטמים וקרבפנמים – Sketchy 1.5",
+      "blurb": "Sketchy Pharm · 15 שאלות",
+      "date": "2026-12-16",
+      "file": "data/quizzes/carbapenems/quiz.json",
+      "n": 15,
+      "tabs": {
+        "carb-mono": "מונובקטמים – Aztreonam",
+        "carb-carba": "קרבפנמים – טווח פעילות ותרופות",
+        "carb-res-tox": "עמידות ותופעות לוואי"
+      }
+    },
     {
       "id": "cephalosporins-20",
       "title": "צפלוספורינים – תרגול 20 שאלות",
