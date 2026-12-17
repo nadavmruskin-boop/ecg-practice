@@ -1,6 +1,19 @@
 {
-  "updated": "2026-12-16T19:26:35+02:00",
+  "updated": "2026-12-17T12:10:00+02:00",
   "quizzes": [
+    {
+      "id": "vancomycin",
+      "title": "ונקומיצין – Sketchy 1.6",
+      "blurb": "Sketchy Pharm · 15 שאלות",
+      "date": "2026-12-17",
+      "file": "data/quizzes/vancomycin/quiz.json",
+      "n": 15,
+      "tabs": {
+        "vanc-mech": "מנגנון וטווח פעילות",
+        "vanc-clin": "שימושים קליניים ו־C. diff",
+        "vanc-res-tox": "עמידות ותופעות לוואי"
+      }
+    },
     {
       "id": "carbapenems",
       "title": "מונובקטמים וקרבפנמים – Sketchy 1.5",
