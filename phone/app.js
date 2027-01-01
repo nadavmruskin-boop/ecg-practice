@@ -266,7 +266,7 @@
     if (route.s === "list") { renderList(); document.title = "תרגול בוקר"; return; }
     if (route.s === "quizzes") { renderQuizList(); return; }
     if (route.s === "quiz") { renderQuiz(); return; }
-    if (route.s === "law") { renderLaw(); return; }
+    if (practice[route.s]) { practice[route.s].render(); return; }
     var d = getDay(route.day);
     if (!d) { if (FAILED[route.day]) renderStatus(route.day, "לא הצלחתי לטעון את היום הזה. כנראה אין חיבור, והוא עדיין לא נשמר במכשיר.", true); else { renderStatus(route.day, "טוען את התרגול…", false); loadDay(route.day); } return; }
     if (route.s === "day") renderDay();
@@ -537,7 +537,7 @@
       var on = active === id;
       return '<button class="mode' + (on ? " on" : "") + '" role="tab" aria-selected="' + on + '" data-act="mode" data-mode="' + id + '">' + label + '</button>';
     }
-    return '<div class="modes" role="tablist">' + b("daily", "תרגול יומי") + b("sketchy", "שאלונים") + b("law", "משפט רפואי") + '</div>';
+    return '<div class="modes" role="tablist">' + b("daily", "תרגול יומי") + b("sketchy", "שאלונים") + b("law", "משפט רפואי") + b("nippv", "רפואה דחופה") + '</div>';
   }
   function quizTabs(meta, quiz, active) {
     var h = '<div class="qtabs" role="tablist">';
@@ -776,12 +776,12 @@
   function handleSketchy(act, t) {
     if (act === "mode") {
       var mode = t.getAttribute("data-mode");
-      saveMainTab(mode === "sketchy" ? "sketchy" : mode === "law" ? "law" : "daily");
-      go(mode === "sketchy" ? { s: "quizzes" } : mode === "law" ? { s: "law" } : { s: "list", day: "" });
+      saveMainTab(mode === "sketchy" ? "sketchy" : practice[mode] ? mode : "daily");
+      go(mode === "sketchy" ? { s: "quizzes" } : practice[mode] ? { s: mode } : { s: "list", day: "" });
       return;
     }
     if (act === "lawpick" || act === "lawgo" || act === "lawprev" || act === "lawnext" || act === "lawsum" || act === "lawback" || act === "lawreset" || act === "lawall" || act === "lawretry" || act === "lawmodewrong") {
-      handleLaw(act, t); return;
+      practice[route.s].handle(act, t); return;
     }
     if (act === "quizzes") { go({ s: "quizzes" }); return; }
     if (act === "qrefresh") {
@@ -849,202 +849,247 @@
     }
   }
 
-  /* ---------- medical law ---------- */
-  var LAW = null, LAWFAIL = 0, LAWLOAD = 0;
-  var LAWKEY = "pp-law-v1", TABKEY = "pp-main-tab";
-  function loadLawStore() {
-    try {
-      var s = JSON.parse(localStorage.getItem(LAWKEY));
-      if (s && s.a && typeof s.a === "object") {
-        if (typeof s.cur !== "number") s.cur = 0;
-        if (typeof s.topic !== "number") s.topic = -1;
-        if (s.mode !== 1 && s.mode !== 2) s.mode = 0;
-        return s;
-      }
-    } catch (e) {}
-    return { a: {}, cur: 0, topic: -1, mode: 0, summary: false };
-  }
-  var lawStore = loadLawStore();
-  function saveLawStore() { try { localStorage.setItem(LAWKEY, JSON.stringify(lawStore)); } catch (e) {} }
+  /* ---------- topic quizzes: medical law and NIPPV ---------- */
+  var TABKEY = "pp-main-tab";
   function saveMainTab(tab) { try { localStorage.setItem(TABKEY, tab); } catch (e) {} }
-  function lawHtml(s) {
-    s = String(s == null ? "" : s);
-    var re = /([A-Za-z]+|\d+[א-ת]{0,2}(?:\([א-ת\d]+\))*(?:–\d+[א-ת]{0,2}(?:\([א-ת\d]+\))*)?%?)/g;
-    var out = "", last = 0, m;
-    while ((m = re.exec(s))) {
-      if (m.index > last) out += esc(s.slice(last, m.index));
-      out += '<bdi dir="ltr">' + esc(m[1]) + "</bdi>";
-      last = m.index + m[0].length;
+  var practice = {
+    law: topicQuiz("law", "משפט רפואי", "medical-law", "pp-law-v1"),
+    nippv: topicQuiz("nippv", "NIPPV", "nippv", "pp-nippv-v1")
+  };
+  function topicQuiz(tab, title, file, key) {
+
+    var quiz = null, failed = 0, loading = 0;
+    function loadProgress() {
+      try {
+        var s = JSON.parse(localStorage.getItem(key));
+        if (s && s.a && typeof s.a === "object") {
+          if (typeof s.cur !== "number") s.cur = 0;
+          if (typeof s.topic !== "number") s.topic = -1;
+          if (s.mode !== 1 && s.mode !== 2) s.mode = 0;
+          return s;
+        }
+      } catch (e) {}
+      return { a: {}, cur: 0, topic: -1, mode: 0, summary: false };
     }
-    if (last < s.length) out += esc(s.slice(last));
-    return out;
-  }
-  function lawAns(i) { return lawStore.a[i]; }
-  function lawCorrect(i) { return lawAns(i) === LAW.questions[i].ans; }
-  function lawWrong(i) { return lawAns(i) != null && !lawCorrect(i); }
-  function lawMatch(i) {
-    var q = LAW.questions[i];
-    if (lawStore.topic >= 0 && q.topic !== lawStore.topic) return false;
-    if (lawStore.mode === 1) return lawWrong(i);
-    if (lawStore.mode === 2) return lawAns(i) == null;
-    return true;
-  }
-  function lawList() {
-    var out = [], i;
-    for (i = 0; i < LAW.questions.length; i++) if (i === lawStore.cur || lawMatch(i)) out.push(i);
-    return out;
-  }
-  function lawJumpFilter() {
-    if (lawMatch(lawStore.cur)) return;
-    for (var i = 0; i < LAW.questions.length; i++) if (lawMatch(i)) { lawStore.cur = i; return; }
-  }
-  function loadLaw(done) {
-    if (LAW || LAWLOAD) return;
-    LAWLOAD = 1; LAWFAIL = 0;
-    fetchJson("data/medical-law.json").then(function (j) { LAW = j; }).catch(function () { LAWFAIL = 1; })
-      .then(function () { LAWLOAD = 0; if (route.s === "law") render(); done && done(); });
-  }
-  function lawSection(title, text, accent) {
-    return '<div class="blk' + (accent ? " card lawcard" : "") + '"><div class="lbl">' + esc(title) + '</div><div class="body">' + lawHtml(text) + "</div></div>";
-  }
-  function renderLaw() {
-    saveMainTab("law");
-    var nav = modeNav("law");
-    if (!LAW) {
-      var msg = LAWFAIL ? "לא הצלחתי לטעון את בוחן המשפט הרפואי." : "טוען את בוחן המשפט הרפואי…";
-      app.innerHTML = header({ title: "משפט רפואי", pct: null, nohome: true, extra: nav }) + '<main class="nobar"><div class="body">' + msg + "</div>" + (LAWFAIL ? '<button class="btn block" data-act="lawretry">נסה שוב</button>' : "") + "</main>";
-      document.title = "משפט רפואי";
-      if (!LAWFAIL) loadLaw();
-      return;
-    }
-    if (lawStore.cur < 0 || lawStore.cur >= LAW.questions.length) lawStore.cur = 0;
-    var done = 0, hits = 0, i;
-    for (i = 0; i < LAW.questions.length; i++) if (lawAns(i) != null) { done++; if (lawCorrect(i)) hits++; }
-    var h = header({
-      title: "משפט רפואי",
-      sub: LAW.title,
-      cnt: (lawStore.summary ? done : lawStore.cur + 1) + "/" + LAW.questions.length,
-      pct: done / LAW.questions.length,
-      nohome: true,
-      extra: nav
-    });
-    var m = '<main class="nobar law">';
-    m += '<div class="lawscore"><span>' + lawHtml("נענו " + done + " מתוך " + LAW.questions.length) + '</span><span>' + lawHtml(hits + " נכונות" + (done ? " · " + Math.round(hits * 100 / done) + "%" : "")) + "</span></div>";
-    if (lawStore.summary) {
-      m += '<h2 class="sec">סיכום לפי נושאים</h2>';
-      m += '<button class="btn cta block" data-act="lawback">חזרה לתרגול</button>';
-      var anyWrong = false;
-      for (i = 0; i < LAW.questions.length; i++) if (lawWrong(i)) anyWrong = true;
-      m += '<button class="btn block" data-act="lawmodewrong"' + (anyWrong ? "" : " disabled") + ">תרגל שוב את השאלות שטעיתי בהן</button>";
-      m += '<button class="linkbtn" data-act="lawreset">איפוס בוחן</button>';
-      LAW.topics.forEach(function (name, t) {
-        var group = [], good = 0, bad = 0;
-        LAW.questions.forEach(function (q, qi) { if (q.topic === t) { group.push(qi); if (lawCorrect(qi)) good++; else if (lawWrong(qi)) bad++; } });
-        m += '<div class="lawtopic"><b>' + esc(name) + '</b><div class="sub">' + lawHtml(good + " נכונות · " + bad + " שגויות · " + (group.length - good - bad) + " ללא מענה") + '</div><div class="lawjumps">';
-        group.forEach(function (qi) {
-          var cls = lawWrong(qi) ? " bad" : lawCorrect(qi) ? " ok" : "";
-          var state = lawWrong(qi) ? "שגויה" : lawCorrect(qi) ? "נכונה" : "פתוחה";
-          m += '<button class="lawjump' + cls + '" data-act="lawgo" data-i="' + qi + '">' + lawHtml((qi + 1) + " · " + state + " · " + LAW.questions[qi].ref) + "</button>";
-        });
-        m += "</div></div>";
-      });
-      app.innerHTML = h + m + "</main>";
-      document.title = "משפט רפואי";
-      return;
-    }
-    m += '<div class="lawfilters"><label>נושא<select data-act="lawtopic">';
-    m += '<option value="-1"' + (lawStore.topic < 0 ? " selected" : "") + ">הכול</option>";
-    LAW.topics.forEach(function (name, t) { m += '<option value="' + t + '"' + (lawStore.topic === t ? " selected" : "") + ">" + esc(name) + "</option>"; });
-    m += '</select></label><label>מצב תרגול<select data-act="lawmode">';
-    ["הכל", "רק שגויות", "רק שלא נענו"].forEach(function (label, mi) { m += '<option value="' + mi + '"' + (lawStore.mode === mi ? " selected" : "") + ">" + label + "</option>"; });
-    m += "</select></label></div>";
-    m += '<div class="lawdots">';
-    for (i = 0; i < LAW.questions.length; i++) {
-      var avail = lawMatch(i) || i === lawStore.cur;
-      var cls2 = (i === lawStore.cur ? " on" : "") + (lawCorrect(i) ? " ok" : lawWrong(i) ? " bad" : "");
-      m += '<button class="lawdot' + cls2 + '" data-act="lawgo" data-i="' + i + '"' + (avail ? "" : " disabled") + ' aria-label="שאלה ' + (i + 1) + '">' + (i + 1) + "</button>";
-    }
-    m += "</div>";
-    var list = lawList();
-    var q = LAW.questions[lawStore.cur];
-    if (!lawMatch(lawStore.cur) && list.length === 1 && !lawMatch(list[0])) {
-      m += '<div class="note">אין שאלות מתאימות לסינון הזה.</div><button class="btn block" data-act="lawall">לכל השאלות</button>';
-    } else if (!q) {
-      m += '<div class="note">אין שאלות מתאימות לסינון הזה.</div><button class="btn block" data-act="lawall">לכל השאלות</button>';
-    } else {
-      var picked = lawAns(lawStore.cur), shown = picked != null;
-      m += '<div class="lawmeta"><span>' + esc(LAW.topics[q.topic]) + "</span><span>" + lawHtml("שאלה " + (lawStore.cur + 1) + " מתוך " + LAW.questions.length) + "</span></div>";
-      m += '<h1 class="stem">' + lawHtml(q.stem) + '</h1><div class="opts" role="radiogroup">';
-      q.options.forEach(function (text, k) {
-        var cls = "opt", tag = "";
-        if (shown && k === q.ans) { cls += " ok"; tag = '<span class="tag">' + (k === picked ? "בחרת נכון" : "התשובה הנכונה") + "</span>"; }
-        else if (shown && k === picked) { cls += " bad"; tag = '<span class="tag">בחירתך · תשובה שגויה</span>'; }
-        m += '<button class="' + cls + '" role="radio" aria-checked="' + (k === picked) + '" data-act="lawpick" data-k="' + k + '"' + (shown ? " disabled" : "") + '><span class="let">' + L[k] + '</span><span class="otxt">' + lawHtml(text) + tag + "</span></button>";
-      });
-      m += "</div>";
-      var pos = list.indexOf(lawStore.cur);
-      var prev = pos > 0 ? list[pos - 1] : null;
-      var next = pos >= 0 && pos < list.length - 1 ? list[pos + 1] : null;
-      m += '<div class="lawnav"><button class="btn sec" data-act="lawprev"' + (prev == null ? " disabled" : "") + '>השאלה הקודמת</button>';
-      m += next != null ? '<button class="btn" data-act="lawnext">השאלה הבאה</button>' : '<button class="btn" data-act="lawsum">סיכום לפי נושאים</button>';
-      m += "</div>";
-      if (shown) {
-        var right = picked === q.ans;
-        m += '<div class="fb" id="fb"><div class="verdict ' + (right ? "ok" : "bad") + '">' + (right ? "נכון ✓" : "לא נכון. התשובה הנכונה: " + L[q.ans]) + "</div>";
-        m += lawSection("השורה התחתונה", "לפי החוק · " + q.ref + " · " + q.bottom, true);
-        m += lawSection("העיקרון המשפטי", q.principle, false);
-        m += lawSection("דוגמה קלינית", q.example, true);
-        var w = "";
-        q.why.forEach(function (why, k) { if (why) w += '<div class="body"><b>' + L[k] + ".</b> " + lawHtml(why) + "</div>"; });
-        if (w) m += '<div class="blk"><div class="lbl">למה שאר האפשרויות שגויות?</div><div class="wrongs">' + w + "</div></div>";
-        m += lawSection("עוגן לזכירה", q.anchor, true);
-        m += "</div>";
+    var state = loadProgress();
+    function saveProgress() { try { localStorage.setItem(key, JSON.stringify(state)); } catch (e) {} }
+    function lawHtml(s) {
+      s = String(s == null ? "" : s);
+      var re = /([A-Za-z]+|\d+[א-ת]{0,2}(?:\([א-ת\d]+\))*(?:–\d+[א-ת]{0,2}(?:\([א-ת\d]+\))*)?%?)/g;
+      if (tab === "nippv") re = /(\d+%–\d+%|[A-Za-z0-9₂]+(?:[./–-][A-Za-z0-9₂]+)*[%°]?(?: (?:mmHg|LPM|cmH₂O|g\/dL))?)/g;
+      var out = "", last = 0, m;
+      while ((m = re.exec(s))) {
+        if (m.index > last) out += esc(s.slice(last, m.index));
+        out += '<bdi dir="ltr">' + esc(m[1]) + "</bdi>";
+        last = m.index + m[0].length;
       }
-      m += '<button class="linkbtn" data-act="lawsum">סיכום לפי נושאים</button>';
-      m += '<button class="linkbtn" data-act="lawreset">איפוס בוחן</button>';
+      if (last < s.length) out += esc(s.slice(last));
+      return out;
     }
-    app.innerHTML = h + m + "</main>";
-    document.title = "משפט רפואי";
-  }
-  function handleLaw(act, t) {
-    if (act === "lawretry") { LAWFAIL = 0; LAW = null; render(); return; }
-    if (!LAW && act !== "lawretry") return;
-    if (act === "lawpick") {
-      if (lawAns(lawStore.cur) != null) return;
-      lawStore.a[lawStore.cur] = +t.getAttribute("data-k");
-      saveLawStore();
-      render();
-      var fb = document.getElementById("fb");
-      if (fb) { try { fb.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e2) { fb.scrollIntoView(); } }
-      return;
+    function lawAns(i) { return state.a[i]; }
+    function lawCorrect(i) { return lawAns(i) === quiz.questions[i].ans; }
+    function lawWrong(i) { return lawAns(i) != null && !lawCorrect(i); }
+    function retrying(i) {
+      return state.mode === 1 && state.retry && state.retry[i] && lawWrong(i);
     }
-    if (act === "lawgo") {
-      lawStore.cur = +t.getAttribute("data-i");
-      lawStore.summary = false;
-      saveLawStore();
-      go({ s: "law" });
-      return;
+    function lawMatch(i) {
+      var q = quiz.questions[i];
+      if (state.topic >= 0 && q.topic !== state.topic) return false;
+      if (state.mode === 1) return lawWrong(i);
+      if (state.mode === 2) return lawAns(i) == null;
+      return true;
     }
-    if (act === "lawprev" || act === "lawnext") {
-      var list = lawList(), pos = list.indexOf(lawStore.cur), ni = act === "lawnext" ? list[pos + 1] : list[pos - 1];
-      if (ni == null) return;
-      lawStore.cur = ni;
-      saveLawStore();
-      render();
-      window.scrollTo(0, 0);
-      return;
+    function lawList() {
+      var out = [], i;
+      for (i = 0; i < quiz.questions.length; i++) if (i === state.cur || lawMatch(i)) out.push(i);
+      return out;
     }
-    if (act === "lawsum") { lawStore.summary = true; saveLawStore(); render(); window.scrollTo(0, 0); return; }
-    if (act === "lawback") { lawStore.summary = false; saveLawStore(); render(); return; }
-    if (act === "lawall") { lawStore.topic = -1; lawStore.mode = 0; lawStore.summary = false; saveLawStore(); render(); return; }
-    if (act === "lawmodewrong") { lawStore.topic = -1; lawStore.mode = 1; lawStore.summary = false; lawJumpFilter(); saveLawStore(); render(); return; }
-    if (act === "lawreset") {
-      if (!confirm("לאפס את כל התשובות במשפט רפואי?")) return;
-      lawStore = { a: {}, cur: 0, topic: -1, mode: 0, summary: false };
-      saveLawStore();
-      render();
-      return;
+    function lawJumpFilter() {
+      if (lawMatch(state.cur)) return;
+      for (var i = 0; i < quiz.questions.length; i++) if (lawMatch(i)) { state.cur = i; return; }
     }
+    function loadQuestions() {
+      if (quiz || loading) return;
+      loading = 1; failed = 0;
+      fetchJson("data/" + file + ".json").then(function (j) { quiz = j; }).catch(function () { failed = 1; })
+        .then(function () { loading = 0; if (route.s === tab) render(); });
+    }
+    function lawSection(title, text, accent) {
+      return '<div class="blk' + (accent ? " card lawcard" : "") + '"><div class="lbl">' + esc(title) + '</div><div class="body">' + lawHtml(text) + "</div></div>";
+    }
+    function renderLaw() {
+      saveMainTab(tab);
+      var nav = modeNav(tab);
+      if (!quiz) {
+        var msg = tab === "nippv" ? (failed ? "טעינת הבוחן נכשלה." : "טוען את הבוחן…") : failed ? "לא הצלחתי לטעון את בוחן המשפט הרפואי." : "טוען את בוחן המשפט הרפואי…";
+        app.innerHTML = header({ title: title, pct: null, nohome: true, extra: nav }) + '<main class="nobar"><div class="body">' + msg + "</div>" + (failed ? '<button class="btn block" data-act="lawretry">נסה שוב</button>' : "") + "</main>";
+        document.title = title;
+        if (!failed) loadQuestions();
+        return;
+      }
+      if (state.cur < 0 || state.cur >= quiz.questions.length) state.cur = 0;
+      var done = 0, hits = 0, i;
+      for (i = 0; i < quiz.questions.length; i++) if (lawAns(i) != null) { done++; if (lawCorrect(i)) hits++; }
+      var h = header({
+        title: title,
+        sub: quiz.title,
+        cnt: (state.summary ? done : state.cur + 1) + "/" + quiz.questions.length,
+        pct: done / quiz.questions.length,
+        nohome: true,
+        extra: nav
+      });
+      var m = '<main class="nobar law">';
+      m += '<div class="lawscore"><span>' + lawHtml("נענו " + done + " מתוך " + quiz.questions.length) + '</span><span>' + lawHtml(hits + " נכונות" + (done ? " · " + Math.round(hits * 100 / done) + "%" : "")) + "</span></div>";
+      if (state.summary) {
+        m += '<h2 class="sec">סיכום לפי נושאים</h2>';
+        m += '<button class="btn cta block" data-act="lawback">חזרה לתרגול</button>';
+        var anyWrong = false;
+        for (i = 0; i < quiz.questions.length; i++) if (lawWrong(i)) anyWrong = true;
+        m += '<button class="btn block" data-act="lawmodewrong"' + (anyWrong ? "" : " disabled") + ">תרגל שוב את השאלות שטעיתי בהן</button>";
+        m += '<button class="linkbtn" data-act="lawreset">איפוס בוחן</button>';
+        quiz.topics.forEach(function (name, t) {
+          var group = [], good = 0, bad = 0;
+          quiz.questions.forEach(function (q, qi) { if (q.topic === t) { group.push(qi); if (lawCorrect(qi)) good++; else if (lawWrong(qi)) bad++; } });
+          m += '<div class="lawtopic"><b>' + esc(name) + '</b><div class="sub">' + lawHtml(good + " נכונות · " + bad + " שגויות · " + (group.length - good - bad) + " ללא מענה") + '</div><div class="lawjumps">';
+          group.forEach(function (qi) {
+            var cls = lawWrong(qi) ? " bad" : lawCorrect(qi) ? " ok" : "";
+            var state = lawWrong(qi) ? "שגויה" : lawCorrect(qi) ? "נכונה" : "פתוחה";
+            m += '<button class="lawjump' + cls + '" data-act="lawgo" data-i="' + qi + '">' + lawHtml((qi + 1) + " · " + state + " · " + quiz.questions[qi].ref) + "</button>";
+          });
+          m += "</div></div>";
+        });
+        app.innerHTML = h + m + "</main>";
+        document.title = title;
+        return;
+      }
+      m += '<div class="lawfilters"><label>נושא<select data-act="lawtopic">';
+      m += '<option value="-1"' + (state.topic < 0 ? " selected" : "") + ">הכול</option>";
+      quiz.topics.forEach(function (name, t) { m += '<option value="' + t + '"' + (state.topic === t ? " selected" : "") + ">" + esc(name) + "</option>"; });
+      m += '</select></label><label>מצב תרגול<select data-act="lawmode">';
+      ["הכל", "רק שגויות", "רק שלא נענו"].forEach(function (label, mi) { m += '<option value="' + mi + '"' + (state.mode === mi ? " selected" : "") + ">" + label + "</option>"; });
+      m += "</select></label></div>";
+      m += '<div class="lawdots">';
+      for (i = 0; i < quiz.questions.length; i++) {
+        var avail = lawMatch(i) || i === state.cur;
+        var cls2 = (i === state.cur ? " on" : "") + (lawCorrect(i) ? " ok" : lawWrong(i) ? " bad" : "");
+        m += '<button class="lawdot' + cls2 + '" data-act="lawgo" data-i="' + i + '"' + (avail ? "" : " disabled") + ' aria-label="שאלה ' + (i + 1) + '">' + (i + 1) + "</button>";
+      }
+      m += "</div>";
+      var list = lawList();
+      var q = quiz.questions[state.cur];
+      if (!lawMatch(state.cur) && list.length === 1 && !(tab === "nippv" && state.feedback === state.cur)) {
+        m += '<div class="note">אין שאלות מתאימות לסינון הזה.</div><button class="btn block" data-act="lawall">לכל השאלות</button>';
+      } else if (!q) {
+        m += '<div class="note">אין שאלות מתאימות לסינון הזה.</div><button class="btn block" data-act="lawall">לכל השאלות</button>';
+      } else {
+        var picked = retrying(state.cur) ? null : lawAns(state.cur), shown = picked != null;
+        m += '<div class="lawmeta"><span>' + esc(quiz.topics[q.topic]) + "</span><span>" + lawHtml("שאלה " + (state.cur + 1) + " מתוך " + quiz.questions.length) + "</span></div>";
+        m += '<h1 class="stem">' + lawHtml(q.stem) + '</h1><div class="opts" role="radiogroup">';
+        q.options.forEach(function (text, k) {
+          var cls = "opt", tag = "";
+          if (shown && k === q.ans) { cls += " ok"; tag = '<span class="tag">' + (k === picked ? "בחרת נכון" : "התשובה הנכונה") + "</span>"; }
+          else if (shown && k === picked) { cls += " bad"; tag = '<span class="tag">בחירתך · תשובה שגויה</span>'; }
+          m += '<button class="' + cls + '" role="radio" aria-checked="' + (k === picked) + '" data-act="lawpick" data-k="' + k + '"' + (shown ? " disabled" : "") + '><span class="let">' + L[k] + '</span><span class="otxt">' + lawHtml(text) + tag + "</span></button>";
+        });
+        m += "</div>";
+        var pos = list.indexOf(state.cur);
+        var prev = pos > 0 ? list[pos - 1] : null;
+        var next = pos >= 0 && pos < list.length - 1 ? list[pos + 1] : null;
+        m += '<div class="lawnav"><button class="btn sec" data-act="lawprev"' + (prev == null ? " disabled" : "") + '>השאלה הקודמת</button>';
+        m += next != null ? '<button class="btn" data-act="lawnext">השאלה הבאה</button>' : '<button class="btn" data-act="lawsum">סיכום לפי נושאים</button>';
+        m += "</div>";
+        if (shown) {
+          var right = picked === q.ans;
+          m += '<div class="fb" id="fb"><div class="verdict ' + (right ? "ok" : "bad") + '">' + (right ? "נכון ✓" : "לא נכון. התשובה הנכונה: " + L[q.ans]) + "</div>";
+          if (q.mechanism) {
+            m += lawSection("השורה התחתונה", q.bottom + " · " + q.ref, true);
+            m += lawSection("המנגנון", q.mechanism);
+            if (q.img) m += fig(q.img, q.cap, lawHtml(q.cap));
+          } else {
+            m += lawSection("השורה התחתונה", "לפי החוק · " + q.ref + " · " + q.bottom, true);
+            m += lawSection("העיקרון המשפטי", q.principle, false);
+            m += lawSection("דוגמה קלינית", q.example, true);
+          }
+          var w = "";
+          q.why.forEach(function (why, k) { if (why) w += '<div class="body"><b>' + L[k] + ".</b> " + lawHtml(why) + "</div>"; });
+          if (w) m += '<div class="blk"><div class="lbl">למה שאר האפשרויות שגויות?</div><div class="wrongs">' + w + "</div></div>";
+          m += lawSection("עוגן לזכירה", q.anchor, true);
+          m += "</div>";
+        }
+        m += '<button class="linkbtn" data-act="lawsum">סיכום לפי נושאים</button>';
+        m += '<button class="linkbtn" data-act="lawreset">איפוס בוחן</button>';
+      }
+      app.innerHTML = h + m + "</main>";
+      document.title = title;
+    }
+    function handleLaw(act, t) {
+      if (act === "lawretry") { failed = 0; quiz = null; render(); return; }
+      if (!quiz && act !== "lawretry") return;
+      if (act === "lawpick") {
+        if (lawAns(state.cur) != null && !retrying(state.cur)) return;
+        if (tab === "nippv") {
+          state.feedback = state.cur;
+          if (state.retry) delete state.retry[state.cur];
+        }
+        state.a[state.cur] = +t.getAttribute("data-k");
+        saveProgress();
+        render();
+        var fb = document.getElementById("fb");
+        if (fb) {
+          fb.style.scrollMarginTop = (document.querySelector(".top").offsetHeight + 12) + "px";
+          try { fb.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e2) { fb.scrollIntoView(); }
+        }
+        return;
+      }
+      if (act === "lawgo") {
+        state.cur = +t.getAttribute("data-i");
+        state.summary = false;
+        saveProgress();
+        go({ s: tab });
+        return;
+      }
+      if (act === "lawprev" || act === "lawnext") {
+        var list = lawList(), pos = list.indexOf(state.cur), ni = act === "lawnext" ? list[pos + 1] : list[pos - 1];
+        if (ni == null) return;
+        state.cur = ni;
+        saveProgress();
+        render();
+        window.scrollTo(0, 0);
+        return;
+      }
+      if (act === "lawsum") { state.summary = true; saveProgress(); render(); window.scrollTo(0, 0); return; }
+      if (act === "lawback") { state.summary = false; saveProgress(); render(); return; }
+      if (act === "lawall") { state.topic = -1; state.mode = 0; state.summary = false; saveProgress(); render(); return; }
+      if (act === "lawmodewrong") {
+        state.topic = -1;
+        state.mode = 1;
+        state.summary = false;
+        if (tab === "nippv") {
+          // Keep the recorded score until each missed question is answered again.
+          state.retry = {};
+          quiz.questions.forEach(function (_, i) { if (lawWrong(i)) state.retry[i] = true; });
+        }
+        lawJumpFilter();
+        saveProgress();
+        render();
+        return;
+      }
+      if (act === "lawreset") {
+        if (!confirm(tab === "law" ? "לאפס את כל התשובות במשפט רפואי?" : "לאפס את כל התשובות ב־NIPPV?")) return;
+        state = { a: {}, cur: 0, topic: -1, mode: 0, summary: false };
+        saveProgress();
+        render();
+        return;
+      }
+    }
+    document.addEventListener("change", function (e) {
+      var t = e.target; if (!t || !t.getAttribute || route.s !== tab || !quiz) return;
+      var act = t.getAttribute("data-act");
+      if (tab === "nippv" && (act === "lawtopic" || act === "lawmode")) delete state.feedback;
+      if (act === "lawtopic") { state.topic = +t.value; lawJumpFilter(); saveProgress(); render(); }
+      else if (act === "lawmode") { state.mode = +t.value; lawJumpFilter(); saveProgress(); render(); }
+    });
+    return { render: renderLaw, handle: handleLaw };
   }
 
   /* ---------- boot ---------- */
@@ -1054,31 +1099,29 @@
     render();
   }
   var openQuizzes = !EMBED && location.hash === "#quizzes";
+  var url = new URL(location.href);
+  var openNippv = !EMBED && (url.hash === "#nippv" || url.searchParams.get("tab") === "nippv");
+  var savedTab;
+  try { savedTab = localStorage.getItem(TABKEY); } catch (e) {}
   if (openQuizzes) {
     route = { s: "quizzes", day: "", id: "", part: "", n: 0 };
     saveSketchyRoute();
-  } else if (!EMBED && (function () { try { return localStorage.getItem(TABKEY) === "law"; } catch (e) { return false; } })()) {
-    route = { s: "law", day: "", id: "", part: "", n: 0 };
+  } else if (openNippv || (!EMBED && practice[savedTab])) {
+    route = { s: openNippv ? "nippv" : savedTab, day: "", id: "", part: "", n: 0 };
   } else if (!EMBED && qstore.resume && (qstore.resume.s === "quiz" || qstore.resume.s === "quizzes")) {
     route = { s: qstore.resume.s, day: "", id: qstore.resume.id || "", part: qstore.resume.part || "", n: qstore.resume.n || 0 };
   }
   if (EMBED) { loadIndex(); loadQuizIndex(); boot(); }
   else {
     try {
-      if (openQuizzes) history.replaceState({ r: route }, "", location.pathname + location.search);
-      else history.replaceState({ r: route }, "");
+      if (openQuizzes || url.hash === "#nippv") url.hash = "";
+      if (openNippv && url.searchParams.get("tab") === "nippv") url.searchParams.delete("tab");
+      history.replaceState({ r: route }, "", url);
     } catch (e) {}
     render();
     loadIndex(function () { render(); });
     loadQuizIndex(function () { if (route.s === "quizzes" || route.s === "quiz") render(); });
-    if (route.s === "law") loadLaw();
   }
-  document.addEventListener("change", function (e) {
-    var t = e.target; if (!t || !t.getAttribute || !LAW) return;
-    var act = t.getAttribute("data-act");
-    if (act === "lawtopic") { lawStore.topic = +t.value; lawJumpFilter(); saveLawStore(); render(); }
-    else if (act === "lawmode") { lawStore.mode = +t.value; lawJumpFilter(); saveLawStore(); render(); }
-  });
   document.addEventListener("visibilitychange", function () {
     if (document.hidden || EMBED) return;
     if (route.s === "list") loadIndex(function () { if (route.s === "list") render(); });
